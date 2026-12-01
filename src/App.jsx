@@ -1,3 +1,4 @@
+import { RunBriefing } from "./features/qualitative/RunBriefing.jsx";
 import { loadRadarNewsDelivery } from "./features/qualitative/news-envelope.js";
 import { StockBriefing, RadarNews, OverviewBriefing } from "./features/qualitative/Briefing.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1190,6 +1191,7 @@ function OverviewView({ payload, index, radar, radarStatus, radarNews, onRadar, 
     <section className="secondary-view overview-view overview-v2">
       <h1 className="sr-only">대시보드</h1>
 
+      <RunBriefing report={payload.run_briefing} onOpenDetail={onOpenDetail} />
       <RadarSummary delivery={radar} status={radarStatus} onOpen={onRadar} />
       <RadarNews value={radarNews} compact />
       <OverviewBriefing runs={latestRuns} />
@@ -1788,8 +1790,8 @@ export function App() {
   async function unlock(passphrase) {
     const decrypted = await decryptEnvelope(envelope, passphrase);
     try {
-      const validated = assertDashboardPayload(decrypted);
-      setPayload(assertDashboardPayload(quarantineDashboardPayload(validated)));
+      const validated = assertDashboardPayload(decrypted, {omitInvalidBriefing: true});
+      setPayload(assertDashboardPayload(quarantineDashboardPayload(validated), {omitInvalidBriefing: true}));
     } catch {
       throw new DashboardPayloadError();
     }
