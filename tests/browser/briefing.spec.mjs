@@ -14,9 +14,130 @@ test('briefing detail, disclosure, navigation and lock preserve scores',async({p
  await panel.getByText('근거·출처',{exact:true}).click();await expect(panel.locator('details[open]')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await panel.screenshot({path:testInfo.outputPath('briefing-detail.png')});
- await page.evaluate(()=>location.hash='#/overview');await expect(page.locator('.overview-briefing')).toContainText('TEST');await expect(page.locator('.overview-briefing')).toContainText('FMP 뉴스 첫 페이지 중 시점 조건을 충족한 후보 범위');
+ await page.evaluate(()=>location.hash='#/overview');
+ const summary=page.getByRole('region',{name:'종목별 사업 소식'});
+ await expect(summary).toContainText('확정된 계약이 주요 사업에 기여합니다.');
+ await expect(summary).not.toContainText('FMP 뉴스 첫 페이지');
+ await summary.getByRole('button',{name:'TEST 종목 보기'}).click();
+ await expect(panel).toBeVisible();
+ await page.goBack();
+ await expect(summary).toBeVisible();
  await page.goBack();await expect(panel).toBeVisible();
  await page.locator('button[aria-label="스크리너 잠금"]:visible').first().click();await expect(page.locator('input[type=password]')).toBeVisible();await expect(panel).toHaveCount(0);expect(errors).toEqual([]);
+});
+
+function dailyPayload(now, reason) {
+  const at = offset => new Date(now + offset).toISOString();
+  const run = { strategy: 'TENX', run_id: 'qa-daily', report_created_at: at(-120_000) };
+  const ready = !reason;
+  const report = {
+    schema_version: 'general_screener_run_briefing_v1',
+    status: ready ? 'generated' : 'fallback',
+    reason: reason || 'provider_completed',
+    source_sha256: 'a'.repeat(64),
+    data_as_of: at(-20_000),
+    generated_at: at(-10_000),
+    run_identities: [{
+      strategy: run.strategy, run_id: run.run_id, as_of: run.report_created_at,
+      valid_until: at(120_000), trading_date: run.report_created_at.slice(0, 10),
+      origin_kind: 'published_screening', quality: 'observed',
+    }],
+    evidence: [{
+      id: 'e1', strategy: 'TENX', symbol: 'TEST', text: '공시에서 확인한 계약 근거',
+      published_at: run.report_created_at, url: 'https://example.com/filing',
+    }],
+    action: {
+      stance: ready ? 'watch' : 'wait',
+      symbol: ready ? 'TEST' : null,
+      headline: 'TEST를 먼저 살펴보세요',
+      rationale: '새 계약이 실적으로 이어지는지 지켜볼 만합니다.',
+      watch_trigger: '다음 실적에서 계약 매출을 확인합니다.',
+      reversal_trigger: '계약이 취소되면 우선순위를 다시 봅니다.',
+      evidence_ids: ['e1'],
+    },
+  };
+  if (ready) Object.assign(report, { model: 'gpt-6-luna', request_hash: 'b'.repeat(64) });
+  return {
+    contract_version: 'general_screener_v2', generated_at: run.report_created_at,
+    benchmark: 'QQQ', evidence_status: 'HOLD: TEST_ONLY',
+    runs: [run],
+    recommendations: [{
+      strategy: run.strategy, run_id: run.run_id,
+      symbol: 'TEST', company_name: 'Test Company', recommendation_rank: 1, score: 59,
+    }],
+    performance: { aggregates: [], signals: [] },
+    run_briefing: report,
+  };
+}
+
+async function openDailyBriefing(page, data) {
+  const encrypted = await encryptEnvelope(data, password);
+  await page.route('**/data/payload.enc.json*', route => route.fulfill({ json: encrypted }));
+  for (const file of ['radar-observation.json', 'market-radar.enc.json', 'radar-seasonality.enc.json', 'radar-news.enc.json']) {
+    await page.route(`**/data/${file}*`, route => route.fulfill({ status: 404 }));
+  }
+  await page.goto(`/?briefing=${data.run_briefing.reason}#/overview`);
+  await page.locator('input[type=password]').fill(password);
+  await page.locator('button[type=submit]').click();
+  const card = page.getByRole('region', { name: '오늘의 브리핑' });
+  await expect(card).toBeVisible();
+  return card;
+}
+
+test('daily briefing leads with the decision and follows the overview grid', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const card = await openDailyBriefing(page, dailyPayload(Date.now()));
+  await expect(card.getByRole('heading', { name: 'TEST를 먼저 살펴보세요' })).toBeVisible();
+  await expect(card.getByText('새 계약이 실적으로 이어지는지 지켜볼 만합니다.')).toBeVisible();
+  await expect(card.getByText(/공시에서 확인한 계약 근거/)).toBeHidden();
+  await expect(card).not.toContainText('gpt-6-luna');
+  const briefing = await card.boundingBox();
+  for (const selector of ['.overview-radar', '.overview-screening']) {
+    const section = await page.locator(selector).boundingBox();
+    expect(Math.abs(briefing.x - section.x)).toBeLessThan(1);
+    expect(Math.abs(briefing.width - section.width)).toBeLessThan(1);
+  }
+  const starts = await page.evaluate(() => [
+    '.daily-briefing h2', '.daily-briefing-body h3', '.overview-radar h2', '.overview-screening h2',
+  ].map(selector => {
+    const text = document.createRange();
+    text.selectNodeContents(document.querySelector(selector));
+    return text.getBoundingClientRect().left;
+  }));
+  expect(starts).toEqual(starts.map(() => starts[0]));
+  const evidence = card.getByText('판단 근거', { exact: true });
+  await evidence.focus();
+  await page.keyboard.press('Enter');
+  await expect(card.getByText('공시에서 확인한 계약 근거')).toBeVisible();
+  await expect(card.getByText('판단을 바꿀 때')).toBeVisible();
+  await expect(card.getByRole('link', { name: '원문 보기' })).toHaveAttribute('href', 'https://example.com/filing');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await card.getByRole('button', { name: 'TEST 종목 보기' }).click();
+  await expect(page).toHaveURL(/#\/detail\/TENX\/qa-daily\/TEST$/);
+  await expect(page.getByText('Test Company', { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(card.getByText('공시에서 확인한 계약 근거')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('missing inputs, service errors and expired reports keep the screener usable', async ({ page }) => {
+  const now = Date.now();
+  const states = [
+    ['insufficient_current_context', now, '최신 시장 흐름을 기다리고 있습니다'],
+    ['provider_timeout', now, '오늘의 브리핑이 아직 없습니다'],
+    [null, now - 86_400_000, '오늘의 브리핑이 아직 없습니다'],
+  ];
+  for (const [reason, at, headline] of states) {
+    const card = await openDailyBriefing(page, dailyPayload(at, reason));
+    await expect(card.getByRole('heading', { name: headline })).toBeVisible();
+    await expect(card).not.toContainText(/예산|타임아웃|발행|TEST를 먼저/);
+    await expect(card.getByText('판단 근거', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '최신 상위 종목' })).toBeVisible();
+    await card.getByRole('button', { name: '시장 흐름 보기' }).click();
+    await expect(page).toHaveURL(/#\/radar$/);
+    await page.unrouteAll();
+  }
 });
 
 test('optional news failure is quiet and lock drops late sidecar responses',async({page})=>{

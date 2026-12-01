@@ -1152,7 +1152,7 @@ function SelectionView({ payload, index, strategy, query, setQuery, selectedRunI
   );
 }
 
-function OverviewView({ payload, index, radar, radarStatus, radarNews, onRadar, onStrategy, onOpenDetail, onPerformance, onHistory }) {
+function OverviewView({ payload, index, radar, radarStatus, radarNews, briefing, onRadar, onStrategy, onOpenDetail, onPerformance, onHistory }) {
   const latestRuns = Object.keys(STRATEGIES).map((strategy) => {
     const strategyRuns = index.runsByStrategy.get(strategy) || [];
     const run = strategyRuns[0] || null;
@@ -1191,10 +1191,10 @@ function OverviewView({ payload, index, radar, radarStatus, radarNews, onRadar, 
     <section className="secondary-view overview-view overview-v2">
       <h1 className="sr-only">대시보드</h1>
 
-      <RunBriefing report={payload.run_briefing} onOpenDetail={onOpenDetail} />
+      {briefing ?? <RunBriefing report={payload.run_briefing} onOpenDetail={onOpenDetail} onRadar={onRadar} />}
       <RadarSummary delivery={radar} status={radarStatus} onOpen={onRadar} />
       <RadarNews value={radarNews} compact />
-      <OverviewBriefing runs={latestRuns} />
+      <OverviewBriefing runs={latestRuns} onOpenDetail={onOpenDetail} />
       <section className="overview-screening" aria-labelledby="screening-changes-title">
       <h2 id="screening-changes-title">스크리닝 변화</h2>
       <section className="since-visit" aria-label="최근 실행 변화">
@@ -1610,7 +1610,7 @@ function FullDetailView({ payload, index, route, onBack }) {
   );
 }
 
-export function Dashboard({ payload, radar, radarStatus, radarNews, seasonality, onLock, reviewContext = null }) {
+export function Dashboard({ payload, radar, radarStatus, radarNews, seasonality, onLock, reviewContext = null, reviewBriefing = null }) {
   const [route, navigate] = useHashRoute();
   const [globalQuery, setGlobalQuery] = useState("");
   const [selectionQuery, setSelectionQuery] = useState("");
@@ -1681,6 +1681,7 @@ export function Dashboard({ payload, radar, radarStatus, radarNews, seasonality,
       <OverviewView
         radar={radar}
         radarStatus={radarStatus} radarNews={radarNews}
+        briefing={reviewBriefing}
         onRadar={() => navigate({ view: "radar", strategy })}
         payload={payload}
         index={index}

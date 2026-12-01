@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { stockBriefing, radarBriefing } from './briefing-model.js';
 import {NewsImpact} from './NewsImpact.jsx';
 import {NewsCoverage,NewsEvidenceSummary,NewsSourceEvidence,newsEmptyCopy} from './NewsEvidence.jsx';
+import { BriefingLink } from './RunBriefing.jsx';
 import './briefing.css';
 const time = value => value ? new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})+' KST' : '미확인';
 const number = value => typeof value==='number'?value.toLocaleString('ko-KR',{maximumFractionDigits:2}):value;
@@ -47,9 +48,31 @@ export function RadarNews({value,compact=false,analysisLabel='분석'}) {
     <div className="briefing-clocks"><Clock label="자료 기준" value={news.cacheDataAsOf||news.dataAsOf}/><Clock label={analysisLabel} value={news.analyzedAt}/></div>
   </section>;
 }
-export function OverviewBriefing({runs}) {
-  const entries=runs.flatMap(run=>run.picks.filter(pick=>pick.qualitative).slice(0,1));
-  if(!entries.length)return null;
-  return <div className="overview-briefing">{entries.map(item=><div key={`${item.strategy}-${item.symbol}`}><span className="briefing-note">{item.strategy} · {item.symbol}</span><StockBriefing recommendation={item} compact/></div>)}</div>;
+export function OverviewBriefing({ runs, onOpenDetail }) {
+  const entries = [];
+  for (const { picks } of runs) {
+    for (const pick of picks) {
+      const briefing = stockBriefing(pick);
+      const summary = briefing?.events.find(event => !event.assessment.excluded)?.summary
+        || briefing?.aiEvidence?.summary;
+      if (summary) {
+        entries.push({ pick, summary });
+        break;
+      }
+    }
+  }
+  if (!entries.length) return null;
+  return <section className="overview-briefing" aria-labelledby="overview-briefing-title">
+    <h2 id="overview-briefing-title">종목별 사업 소식</h2>
+    <div className="mini-strategy-grid">
+      {entries.map(({ pick, summary }) => <article key={pick.strategy}>
+        <h3>{pick.symbol}</h3>
+        <p>{summary}</p>
+        <BriefingLink onClick={() => onOpenDetail(pick.strategy, pick.run_id, pick.symbol)}>
+          {pick.symbol} 종목 보기
+        </BriefingLink>
+      </article>)}
+    </div>
+  </section>;
 }
 
