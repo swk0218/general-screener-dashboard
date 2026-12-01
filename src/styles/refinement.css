@@ -21,7 +21,7 @@
 
 .dossier-v2 .dossier-hero > div,
 .dossier-v2 .dossier-block,
-.dossier-v2 > .stock-briefing {
+.dossier-v2 > .stock-opinion {
   padding: 24px var(--detail-gutter);
 }
 
@@ -33,7 +33,7 @@
 .dossier-v2 .dossier-hero dl > div:nth-child(3) dd { font-size: 24px; }
 .dossier-v2 .dossier-hero .metric-as-of { font-size: 10px; }
 .dossier-v2 .dossier-block { min-height: 0; }
-.dossier-v2 .dossier-block h2,
+.dossier-v2 :is(.dossier-block, .stock-opinion) h2,
 .dossier-v2 .dossier-facts > h2 { font-size: 15px; line-height: 1.5; }
 .dossier-v2 .section-inline-note { font-size: 11px; font-weight: 400; }
 .dossier-v2 .dossier-block > .selection-caution-note,
@@ -69,6 +69,8 @@
   padding: 0 var(--detail-gutter) 20px;
   border-top: 1px solid var(--gs-divider);
 }
+.dossier-v2 > .dossier-evidence { border-block: 1px solid var(--gs-divider); }
+.dossier-evidence > summary { padding-inline: var(--detail-gutter); }
 .provenance-details > summary,
 .signals-details > summary,
 .calculation-details > summary,
@@ -248,7 +250,7 @@
   .dossier-v2 .dossier-hero dl > div { min-height: 88px; padding: 16px; }
   .dossier-v2 .dossier-hero dd { font-size: 15px; }
   .dossier-v2 .dossier-grid { grid-template-columns: 1fr; }
-  .dossier-v2 :is(.dossier-block, .stock-briefing) { border-right: 0; padding-block: 20px; }
+  .dossier-v2 :is(.dossier-block, .stock-opinion) { border-right: 0; padding-block: 20px; }
   .dossier-v2 .evidence-list li { grid-template-columns: minmax(80px, .65fr) minmax(0, 1.35fr); gap: 16px; }
   .dossier-v2 .risk-list li { grid-template-columns: 1fr; gap: 4px; }
   .dossier-v2 .dossier-facts > .fact-tape { grid-template-columns: repeat(2, minmax(0, 1fr)); }

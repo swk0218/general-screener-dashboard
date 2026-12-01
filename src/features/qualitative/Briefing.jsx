@@ -50,8 +50,7 @@ function StockEvidence({ value, summary, noCandidates }) {
   </SectionDisclosure>;
 }
 
-export function StockBriefing({ recommendation, compact = false }) {
-  const value = stockBriefing(recommendation);
+export function StockBriefing({ recommendation, value = stockBriefing(recommendation) }) {
   if (!value) return null;
   const noModel = recommendation.qualitative.model === 'not_used';
   const noCandidates = value.status === 'evaluated' && noModel;
@@ -62,12 +61,12 @@ export function StockBriefing({ recommendation, compact = false }) {
   const hasDetails = Boolean(value.summary || value.reason || value.scores.length || value.legacyCopy);
   return <section className="qualitative-briefing stock-briefing" data-status={value.status} aria-label={`${recommendation.symbol} 정성 분석`}>
     <header>
-      <div className="ai-section-heading"><h3>종목 분석</h3><AIBadge available={aiAvailable} /></div>
+      <div className="ai-section-heading"><h3>정성 근거</h3><AIBadge available={aiAvailable} /></div>
       {status && <small>{status}</small>}
     </header>
     <p className="analysis-lead">{summary}</p>
     {value.legacyCopy && <p className="briefing-note">이전 위험 관찰 기록을 유지하고 있습니다.</p>}
-    {!compact && hasDetails && <StockEvidence value={value} summary={summary} noCandidates={noCandidates} />}
+    {hasDetails && <StockEvidence value={value} summary={summary} noCandidates={noCandidates} />}
   </section>;
 }
 

@@ -36,16 +36,26 @@
 
 .ai-section-heading :is(h2, h3) { margin: 0; }
 
-.dossier-v2 > .stock-briefing {
+.dossier-evidence > .stock-briefing {
   margin-top: 0;
-  border-top: 0;
-  border-bottom: 1px solid var(--gs-divider);
+  padding-inline: var(--detail-gutter);
 }
 
-.detail-panel > .stock-briefing {
-  margin-top: 0;
+.detail-panel > .stock-opinion {
   padding: 16px 20px;
+  border-top: 1px solid var(--gs-divider);
 }
+
+.stock-opinion p {
+  max-width: 68ch;
+  margin: 8px 0 0;
+  font: 400 14px/1.65 var(--gs-sans);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.stock-opinion p strong { font-weight: 600; }
+.stock-opinion h3 { font: 600 14px/1.5 var(--gs-sans); }
 
 .stock-briefing h3 { font: 600 15px/1.5 var(--gs-sans); }
 .stock-briefing .analysis-lead { max-width: 64ch; margin: 8px 0 0; font-size: 14px; }

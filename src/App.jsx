@@ -1,6 +1,9 @@
 import { RunBriefing } from "./features/qualitative/RunBriefing.jsx";
 import { loadRadarNewsDelivery } from "./features/qualitative/news-envelope.js";
 import { StockBriefing, RadarNews, OverviewBriefing } from "./features/qualitative/Briefing.jsx";
+import { StockOpinion } from "./features/qualitative/StockOpinion.jsx";
+import { stockBriefing } from "./features/qualitative/briefing-model.js";
+import { stockOpinion } from "./features/qualitative/stock-opinion.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -32,7 +35,7 @@ import { AppErrorBoundary } from "./components/AppErrorBoundary.jsx";
 import { assertDashboardPayload } from "./data/contract.js";
 import { quarantineDashboardPayload } from "./data/payload-quarantine.js";
 import { ReturnComparisonChart } from "./features/performance/ReturnComparisonChart.jsx";
-import { UpdateBadge, SectionFooter } from "./components/SectionElements.jsx";
+import { UpdateBadge, SectionDisclosure, SectionFooter } from "./components/SectionElements.jsx";
 import { RadarSummary } from "./features/radar/RadarSummary.jsx";
 import { RadarView } from "./features/radar/RadarView.jsx";
 import { loadSeasonalityDelivery } from "./features/radar/seasonality-envelope.js";
@@ -712,6 +715,8 @@ function DetailPanel({ recommendation, strategy, run, timeline, onClose, onOpenF
     return <aside className="detail-panel empty-detail">종목을 선택하면 상세 근거가 표시됩니다.</aside>;
   }
   const detail = getRecommendationDetail(recommendation);
+  const briefing = stockBriefing(recommendation);
+  const opinion = stockOpinion({ recommendation, detail, briefing, asOf: run?.report_created_at });
   const nativeTenx = recommendation.strategy === "TENX" && detail.scoreBreakdown?.score_name === "tenx_score";
   const visibleDrivers = nativeTenx
     ? detail.drivers.map((item) => ({ ...item, basis: null, value: readableTenxText(item.value) }))
@@ -762,22 +767,26 @@ function DetailPanel({ recommendation, strategy, run, timeline, onClose, onOpenF
             <div><dt>최근 종가</dt><dd>{displayCurrentPrice}{hasCurrentPrice ? <small className="metric-as-of">{recommendation.current_price_as_of} 기준</small> : null}</dd></div>
           </dl>
         </header>
-        <StockBriefing recommendation={recommendation} />
+        <StockOpinion symbol={recommendation.symbol} opinion={opinion} />
+        <SectionDisclosure className="dossier-evidence" title="판단 근거">
+          <div className="dossier-grid">
+            <section className="dossier-block">
+              <h2>선정 근거</h2>
+              <EvidenceList items={primaryEvidence} />
+              {detail.catalyst ? <p className="detail-catalyst">{nativeTenx ? "두 전망연도의 성장률은 같은 기준연도 대비 애널리스트 예상치입니다." : detail.catalyst}</p> : null}
+            </section>
+
+            <section className="dossier-block">
+              <h2>유의할 점</h2>
+              {detail.risks.length ? <RiskList risks={detail.risks} /> : !dataCautions.length ? <p>이 실행에 별도 위험 설명이 수록되지 않았습니다.</p> : null}
+              <EvidenceList items={dataCautions} />
+              {!nativeTenx && detail.hasRichDetail && detail.summary ? <p className="selection-caution-note">{detail.summary.replace(/^최종 기준 통과;\s*단,\s*/, "유의 항목: ").replace(/경기민감도$/, "경기 변동에 따른 실적 변화")}</p> : null}
+              <FactTape items={timingFacts} />
+            </section>
+          </div>
+          <StockBriefing recommendation={recommendation} value={briefing} />
+        </SectionDisclosure>
         <div className="dossier-grid">
-          <section className="dossier-block">
-            <h2>선정 근거</h2>
-            <EvidenceList items={primaryEvidence} />
-            {detail.catalyst ? <p className="detail-catalyst">{nativeTenx ? "두 전망연도 모두 같은 기준연도 대비 성장률입니다. 회사 가이던스가 아닌 애널리스트 예상치입니다." : detail.catalyst}</p> : null}
-          </section>
-
-          <section className="dossier-block">
-            <h2>유의할 점</h2>
-            {detail.risks.length ? <RiskList risks={detail.risks} /> : !dataCautions.length ? <p>이 실행에 별도 위험 설명이 수록되지 않았습니다.</p> : null}
-            <EvidenceList items={dataCautions} />
-            {!nativeTenx && detail.hasRichDetail && detail.summary ? <p className="selection-caution-note">{detail.summary.replace(/^최종 기준 통과;\s*단,\s*/, "유의 항목: ").replace(/경기민감도$/, "경기 변동에 따른 실적 변화")}</p> : null}
-            <FactTape items={timingFacts} />
-          </section>
-
           <section className="dossier-block is-wide">
             <h2>종목 이력 <span className="section-inline-note">{timeline?.selectedRunCount || 0}회 선정 · 최장 {timeline?.maxStreak || 0}회 연속</span></h2>
             <SymbolTimelineTable timeline={timeline} />
@@ -826,7 +835,7 @@ function DetailPanel({ recommendation, strategy, run, timeline, onClose, onOpenF
         <div><dt>최근 종가</dt><dd className="preview-number">{displayCurrentPrice}{hasCurrentPrice ? <small className="metric-as-of">{recommendation.current_price_as_of} 기준</small> : null}</dd></div>
         {recommendation.sector ? <div><dt>섹터</dt><dd>{recommendation.sector}</dd></div> : null}
       </dl>
-      <StockBriefing recommendation={recommendation} compact />
+      <StockOpinion symbol={recommendation.symbol} opinion={opinion} compact />
       <section className="detail-summary">
         <h3>선정 근거</h3>
         <EvidenceList items={primaryEvidence} limit={2} />
@@ -1600,6 +1609,7 @@ function FullDetailView({ payload, index, route, onBack }) {
         </div>
       </header>
       <DetailPanel
+        key={`${route.strategy}:${route.runId}:${route.symbol}`}
         recommendation={recommendation}
         strategy={route.strategy}
         run={run}
