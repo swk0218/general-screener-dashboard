@@ -35,6 +35,7 @@ test('full cohort opens the real screener directly and keeps producer S Q T and 
   await expect(panel.locator('.briefing-scores')).toContainText('2');
   await expect(panel.locator('.briefing-scores')).toContainText('72');
   await expect(panel).toContainText('이번 순위는 보정 점수 기준');
+  await panel.getByText('평가 근거',{exact:true}).click();
   const disclosure=panel.getByText('근거·출처',{exact:true});
   await disclosure.focus();
   await page.keyboard.press('Enter');
@@ -93,6 +94,7 @@ test('a billing-blocked execution stays not run while the real screener shows hi
   await expect(cohort).toContainText('수치 자료 기준');
   await expect(cohort).toContainText('정성 실행 시도');await expect(cohort).toContainText('999001');
   const panel=page.getByRole('region',{name:'TESTA 정성 분석'});
+  await expect(panel.getByText('AI',{exact:true})).toHaveAttribute('data-available','false');
   const scores=panel.locator('.briefing-scores');
   await expect(scores).toContainText('원점수 S');await expect(scores).toContainText('70');
   await expect(scores).toContainText('사건 보정 Q');await expect(scores).toContainText('미평가');

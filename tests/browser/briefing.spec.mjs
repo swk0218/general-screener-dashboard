@@ -1,22 +1,44 @@
 import {test,expect} from '@playwright/test';
+import { createCipheriv, createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
 import {encryptEnvelope} from '../../src/crypto/envelope.js';
 const password='TEST_ONLY_BRIEFING';
-const event={id:'contract-1',symbol:'TEST',published_at:'2026-11-06 10:00:00',publication_time:{basis:'fmp_publishedDate_timezone_unspecified',precision:'local_datetime_timezone_unknown',timezone:null,offset_enclosure_hours:24,earliest_utc:'2026-11-05T10:00:00Z',latest_utc:'2026-11-07T10:00:00Z'},source_url:'https://example.com/filing',quote:'TEST_ONLY disclosed contract',reason:'확정된 계약이 주요 사업에 기여합니다.'};
+const event={id:'contract-1',symbol:'TEST',published_at:'2026-11-06 10:00:00',publication_time:{basis:'fmp_publishedDate_timezone_unspecified',precision:'local_datetime_timezone_unknown',timezone:null,offset_enclosure_hours:24,earliest_utc:'2026-11-05T10:00:00Z',latest_utc:'2026-11-07T10:00:00Z'},source_url:'https://example.com/filing',quote:'TEST_ONLY disclosed contract',reason:'확정된 계약이 주요 사업에 기여합니다. 실제 매출은 다음 실적에서 확인합니다. 세부 조건은 공시를 참고합니다.'};
 const payload=await encryptEnvelope({contract_version:'general_screener_v2',generated_at:'2026-11-07T10:01:00Z',benchmark:'QQQ',evidence_status:'HOLD: PRICE_OBSERVATION_ARCHIVE_PENDING',runs:[{strategy:'TENX',run_id:'qa-1',report_created_at:'2026-11-07T10:01:00Z'}],recommendations:[{strategy:'TENX',run_id:'qa-1',symbol:'TEST',recommendation_rank:1,score:59,screening_price:100,current_price:101,current_price_as_of:'2026-11-06',risk_flags:'event_risk_status=available',quantitative_score:59,qualitative_adjustment:2,adjusted_score:61,ranking_basis:'quantitative_score',qualitative:{status:'evaluated',collection_scope:'fmp_stock_news_first_page',scope_label:'UNTRUSTED_SCOPE_LABEL',collection_summary:{raw_count:5,admitted_count:2,excluded_count:2,pagination_may_continue:true},q:2,event,data_as_of:'2026-11-07T10:00:00Z',analyzed_at:'2026-11-07T10:01:00Z'}}],performance:{aggregates:[],signals:[]}},password);
+
+async function expectStockGrid(page) {
+ const starts = await page.evaluate(() => [
+   '.dossier-hero h1', '.stock-briefing h3', '.analysis-lead', '.dossier-grid h2',
+ ].map(selector => {
+   const text = document.createRange();
+   text.selectNodeContents(document.querySelector(selector));
+   return text.getBoundingClientRect().left;
+ }));
+ expect(starts).toEqual(starts.map(() => starts[0]));
+ await expect(page.locator('.dossier-hero .ai-badge')).toHaveCount(0);
+}
+
 test('briefing detail, disclosure, navigation and lock preserve scores',async({page},testInfo)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/data/payload.enc.json*',r=>r.fulfill({json:payload}));
  for(const file of ['radar-observation.json','market-radar.enc.json','radar-seasonality.enc.json','radar-news.enc.json'])await page.route(`**/data/${file}*`,r=>r.fulfill({status:404}));
  await page.goto('/#/detail/TENX/qa-1/TEST');await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();
  const panel=page.getByRole('region',{name:'TEST 정성 분석'});await expect(panel).toContainText('원점수 S');await expect(panel).toContainText('59');await expect(panel).toContainText('61');await expect(panel).toContainText('이번 순위는 원점수 기준');
+ await expect(panel.getByText('AI',{exact:true})).toHaveAttribute('data-available','true');
+ await expect(panel.locator('.analysis-lead')).toHaveText('확정된 계약이 주요 사업에 기여합니다. 실제 매출은 다음 실적에서 확인합니다.');
+ await expect(panel.locator('.briefing-scores')).toBeHidden();
+ await expectStockGrid(page);
+ await panel.getByText('평가 근거',{exact:true}).click();
+ await expect(panel.getByText(/세부 조건은 공시를 참고합니다/)).toBeVisible();
  await expect(panel).toContainText('FMP 뉴스 첫 페이지 중 시점 조건을 충족한 후보 범위');await expect(panel).not.toContainText('UNTRUSTED_SCOPE_LABEL');
- await panel.getByText('근거·출처',{exact:true}).click();await expect(panel.locator('details')).toContainText('2026-11-06 10:00:00 · 시간대 미확인');await expect(panel.locator('details')).not.toContainText('KST');await expect(panel).toContainText('수집 5건 · 시점 조건 채택 2건 · 제외 2건 · 다음 페이지 후보가 더 있을 수 있음');await expect(panel.getByRole('link',{name:'원문'})).toHaveAttribute('href','https://example.com/filing');
- await panel.getByText('근거·출처',{exact:true}).click();await expect(panel.locator('details[open]')).toHaveCount(0);
+ const source=panel.locator('.briefing-stock-event details');
+ await panel.getByText('근거·출처',{exact:true}).click();await expect(source).toContainText('2026-11-06 10:00:00 · 시간대 미확인');await expect(source).not.toContainText('KST');await expect(panel).toContainText('수집 5건 · 시점 조건 채택 2건 · 제외 2건 · 다음 페이지 후보가 더 있을 수 있음');await expect(panel.getByRole('link',{name:'원문'})).toHaveAttribute('href','https://example.com/filing');
+ await panel.getByText('근거·출처',{exact:true}).click();await expect(source).not.toHaveAttribute('open','');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await panel.screenshot({path:testInfo.outputPath('briefing-detail.png')});
  await page.evaluate(()=>location.hash='#/overview');
  const summary=page.getByRole('region',{name:'종목별 사업 소식'});
  await expect(summary).toContainText('확정된 계약이 주요 사업에 기여합니다.');
+ await expect(summary.getByText('AI',{exact:true})).toHaveAttribute('data-available','true');
  await expect(summary).not.toContainText('FMP 뉴스 첫 페이지');
  await summary.getByRole('button',{name:'TEST 종목 보기'}).click();
  await expect(panel).toBeVisible();
@@ -88,6 +110,7 @@ test('daily briefing leads with the decision and follows the overview grid', asy
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const card = await openDailyBriefing(page, dailyPayload(Date.now()));
+  await expect(card.getByText('AI', { exact: true })).toHaveAttribute('data-available', 'true');
   await expect(card.getByRole('heading', { name: 'TEST를 먼저 살펴보세요' })).toBeVisible();
   await expect(card.getByText('새 계약이 실적으로 이어지는지 지켜볼 만합니다.')).toBeVisible();
   await expect(card.getByText(/공시에서 확인한 계약 근거/)).toBeHidden();
@@ -130,6 +153,7 @@ test('missing inputs, service errors and expired reports keep the screener usabl
   ];
   for (const [reason, at, headline] of states) {
     const card = await openDailyBriefing(page, dailyPayload(at, reason));
+    await expect(card.getByText('AI', { exact: true })).toHaveAttribute('data-available', 'false');
     await expect(card.getByRole('heading', { name: headline })).toBeVisible();
     await expect(card).not.toContainText(/예산|타임아웃|발행|TEST를 먼저/);
     await expect(card.getByText('판단 근거', { exact: true })).toHaveCount(0);
@@ -151,9 +175,67 @@ test('optional news failure is quiet and lock drops late sidecar responses',asyn
  await page.locator('button[aria-label="스크리너 잠금"]:visible').first().click();release();
  await expect(page.locator('input[type=password]')).toBeVisible();await expect(page.locator('.radar-news')).toHaveCount(0);
  await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();
- await expect(page.locator('.radar-news')).toContainText('분석 불가');await expect(page.locator('.overview-briefing')).toContainText('TEST');
+ const news = page.getByRole('region', { name: '시장 주요 뉴스' });
+ await expect(news).toContainText('자료 미확인');
+ await expect(news.getByText('AI', { exact: true })).toHaveAttribute('data-available', 'false');
+ await expect(news.getByText('자료 범위와 시점')).toHaveCount(0);
+ await expect(page.locator('.overview-briefing')).toContainText('TEST');
 });
 
+function encryptNewsFixture(news) {
+  const salt = randomBytes(16), iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', pbkdf2Sync(password, salt, 600000, 32, 'sha256'), iv);
+  cipher.setAAD(Buffer.from('radar_news_v1'));
+  const bytes = Buffer.concat([cipher.update(JSON.stringify(news), 'utf8'), cipher.final(), cipher.getAuthTag()]);
+  return {
+    envelope_version: 'radar_news_encrypted_v1', algorithm: 'AES-256-GCM', kdf: 'PBKDF2-SHA256',
+    iterations: 600000, salt: salt.toString('base64'), iv: iv.toString('base64'),
+    ciphertext: bytes.toString('base64'), payload_hash_kind: 'ciphertext_sha256',
+    payload_hash: createHash('sha256').update(bytes).digest('hex'),
+  };
+}
+
+test('authenticated market news has its own AI marker, impact and source disclosure', async ({ page }) => {
+  test.skip(process.env.VITE_GPT_NEWS_ENABLED !== 'true', 'Requires the optional news sidecar.');
+  const at = new Date(Date.now() - 10000).toISOString();
+  const news = {
+    schema_version: 'radar_news_v1', policy_version: 'TEST_ONLY', run_id: 'TEST_ONLY',
+    status: 'ready', affects_beta: false, cutoff_at: at, analyzed_at: at,
+    coverage: { search_complete: true },
+    events: [{
+      event_id: 'TEST_ONLY', headline: 'TEST_ONLY 금리 결정 발표', published_at: at,
+      summary: 'TEST_ONLY 정책금리 결정이 발표됐습니다.', why_it_matters: 'TEST_ONLY 차기 정책 경로가 중요합니다.',
+      watch_point: '다음 고용 지표를 확인합니다.',
+      market_impact: { direction: 'uncertain', scope: '미국 주식', condition: '차기 정책 경로는 미확정입니다.' },
+      sources: [{ url: 'https://example.com/release', published_at: at }],
+    }],
+  };
+  let envelope = encryptNewsFixture(news);
+  await page.route('**/data/payload.enc.json*', route => route.fulfill({ json: payload }));
+  await page.route('**/data/radar-news.enc.json*', route => route.fulfill({ json: envelope }));
+  for (const file of ['radar-observation.json', 'market-radar.enc.json', 'radar-seasonality.enc.json']) {
+    await page.route(`**/data/${file}*`, route => route.fulfill({ status: 404 }));
+  }
+  await page.goto('/#/radar');
+  await page.locator('input[type=password]').fill(password);
+  await page.locator('button[type=submit]').click();
+  const section = page.getByRole('region', { name: '시장 주요 뉴스' });
+  await expect(section.getByText('AI', { exact: true })).toHaveAttribute('data-available', 'true');
+  await expect(page.locator('.radar-gauge .ai-badge')).toHaveCount(0);
+  await expect(section.getByText('다음 고용 지표를 확인합니다.', { exact: false })).toBeVisible();
+  await section.getByText('근거·출처', { exact: true }).click();
+  await expect(section.getByRole('link', { name: '원문' })).toHaveAttribute('href', 'https://example.com/release');
+  await section.getByText('자료 범위와 시점', { exact: true }).click();
+  await expect(section.getByText('자료 기준', { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  envelope = encryptNewsFixture({ ...news, events: [] });
+  await page.reload();
+  await page.locator('input[type=password]').fill(password);
+  await page.locator('button[type=submit]').click();
+  await expect(section.getByRole('status')).toHaveText('확인된 주요 사건 없음');
+  await expect(section.getByText('AI', { exact: true })).toHaveAttribute('data-available', 'true');
+  await expect(section.getByRole('article')).toHaveCount(0);
+});
 
 test('MLG AI-only evidence is visible without inventing a news event',async({page},testInfo)=>{
  const data={contract_version:'general_screener_v2',generated_at:'2026-11-07T10:01:00Z',benchmark:'QQQ',evidence_status:'HOLD: PRICE_OBSERVATION_ARCHIVE_PENDING',runs:[{strategy:'MLG',run_id:'qa-ai',report_created_at:'2026-11-07T10:01:00Z'}],recommendations:[{strategy:'MLG',run_id:'qa-ai',symbol:'TESTAI',recommendation_rank:1,score:63,screening_price:100,current_price:101,current_price_as_of:'2026-11-06',qualitative:{status:'evaluated',legacy_a:0,adopted_a:3,legacy_e:.65,adopted_e:.65,score_delta:3,data_as_of:'2026-11-07T10:00:00Z',analyzed_at:'2026-11-07T10:01:00Z',events:[],ai_supply:'eligible',ai_evidence:{symbol:'TESTAI',source_url:'https://example.com/filing',published_at:'2026-11-06T10:00:00Z',role:'model_cloud'}}}],performance:{aggregates:[],signals:[]}};
@@ -163,6 +245,9 @@ test('MLG AI-only evidence is visible without inventing a news event',async({pag
  await page.goto('/#/detail/MLG/qa-ai/TESTAI');await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();
  const panel=page.getByRole('region',{name:'TESTAI 정성 분석'});
  await expect(panel).toContainText('모델·클라우드 공급');await expect(panel).toContainText('0 → 3');
+ await expect(panel.getByText('AI',{exact:true})).toHaveAttribute('data-available','true');
+ await expectStockGrid(page);
+ await panel.getByText('평가 근거',{exact:true}).click();
  await panel.getByText('근거·출처',{exact:true}).click();
  await expect(panel.getByRole('link',{name:'사업 근거 원문'})).toHaveAttribute('href','https://example.com/filing');
  await expect(panel).not.toContainText('반영할 사건 없음');
@@ -186,6 +271,7 @@ test('MLG limited positive and mixed assertions display the adopted score and ex
  await page.goto('/#/detail/MLG/qa-mixed/TEST');await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();
  const panel=page.getByRole('region',{name:'TEST 정성 분석'});
  await expect(panel).toContainText('0.65 → 0.8');await expect(panel).toContainText('0.9');
+ await panel.getByText('평가 근거',{exact:true}).click();
  await expect(panel.getByText('긍정',{exact:true})).toBeVisible();await expect(panel.getByText('중립',{exact:true})).toBeVisible();
  await panel.getByText('점수 제외 2건',{exact:true}).click();
  await expect(panel.getByText('애널리스트 의견',{exact:true})).toBeVisible();await expect(panel.getByText('기부 자체',{exact:true})).toBeVisible();

@@ -25,6 +25,7 @@ test('local actual-result reader needs no password, explains timeout, clears and
  const empty=fixture();Object.assign(empty.recommendation,{qualitative_adjustment:0,adjusted_score:70});
  Object.assign(empty.recommendation.qualitative,{status:'evaluated',q:0,event:null,data_as_of:'2026-11-17T09:00:00Z',analyzed_at:'2026-11-17T09:01:00Z',assessment_method:'verified_empty_candidate_set',model:'not_used',coverage:{scope:'fmp_stock_news_first_page',claim:'retrieved_candidate_set_only'}});
  empty.receipt.provider_calls=0;await upload(empty);
+ await expect(panel.getByText('AI',{exact:true})).toHaveAttribute('data-available','false');
  await expect(panel).toContainText('확인한 FMP 뉴스 후보 없음');await expect(panel).toContainText('후보 확인 · 모델 미사용');
  await expect(panel).not.toContainText('실제 API 응답');await expect(panel).not.toContainText('악재 없음');
  await page.reload();await expect(panel).toHaveCount(0);

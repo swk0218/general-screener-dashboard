@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { AIBadge } from './AIBadge.jsx';
 import './briefing.css';
 
 const DAY = 86_400_000;
@@ -19,10 +20,10 @@ function Clock({ value }) {
   return <time dateTime={value}>{clock.format(new Date(value))} KST</time>;
 }
 
-export function BriefingCard({ headline, summary, date, actions, children }) {
+export function BriefingCard({ headline, summary, date, actions, children, aiAvailable = false }) {
   return <section className="daily-briefing" aria-labelledby="daily-briefing-title">
     <header>
-      <h2 id="daily-briefing-title">오늘의 브리핑</h2>
+      <div className="ai-section-heading"><h2 id="daily-briefing-title">오늘의 브리핑</h2><AIBadge available={aiAvailable} /></div>
       {date && <time dateTime={date}>{day.format(new Date(date))}</time>}
     </header>
     <div className="daily-briefing-body">
@@ -116,7 +117,7 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
     onClick={() => onOpenDetail(source.strategy, source.run_id, action.symbol)}>
     {companies.length > 1 ? source.strategy + ' ' : ''}{action.symbol} 종목 보기
   </BriefingLink>);
-  return <BriefingCard headline={action.headline} summary={action.rationale} date={report.data_as_of} actions={actions}>
+  return <BriefingCard headline={action.headline} summary={action.rationale} date={report.data_as_of} actions={actions} aiAvailable>
     <ReportEvidence report={report} cited={cited} />
   </BriefingCard>;
 }

@@ -826,13 +826,13 @@ function DetailPanel({ recommendation, strategy, run, timeline, onClose, onOpenF
         <div><dt>최근 종가</dt><dd className="preview-number">{displayCurrentPrice}{hasCurrentPrice ? <small className="metric-as-of">{recommendation.current_price_as_of} 기준</small> : null}</dd></div>
         {recommendation.sector ? <div><dt>섹터</dt><dd>{recommendation.sector}</dd></div> : null}
       </dl>
+      <StockBriefing recommendation={recommendation} compact />
       <section className="detail-summary">
         <h3>선정 근거</h3>
         <EvidenceList items={primaryEvidence} limit={2} />
       </section>
       <FactTape items={timingFacts} />
       {!detail.hasRichDetail ? <div className="archive-notice"><strong>과거 기록</strong><p>이 실행에는 상세 설명이 없어 보관된 수치와 위험 신호만 표시합니다.</p></div> : null}
-      <StockBriefing recommendation={recommendation} compact />
       <RiskList risks={detail.risks} limit={3} />
       {dataCautions.length ? <div className="detail-data-caution"><EvidenceList items={dataCautions} /></div> : null}
       {onOpenFull ? (
