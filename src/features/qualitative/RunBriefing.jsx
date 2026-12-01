@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { kstDateKey, SectionAction, SectionDisclosure, SectionFooter, UpdateBadge } from '../../components/SectionElements.jsx';
 import { AIBadge } from './AIBadge.jsx';
 import './briefing.css';
 
@@ -8,9 +8,6 @@ const NAMES = {
   MLG: 'MLG', TENX: 'TENX', RADAR: '시장 흐름', NEWS: '시장 뉴스',
   PUBLISHED: '과거 성과', SEASONALITY: 'SPY 계절성',
 };
-const day = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Asia/Seoul', month: 'long', day: 'numeric',
-});
 const clock = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -21,28 +18,25 @@ function Clock({ value }) {
 }
 
 export function BriefingCard({ headline, summary, date, actions, children, aiAvailable = false }) {
+  const basis = kstDateKey(date);
   return <section className="daily-briefing" aria-labelledby="daily-briefing-title">
     <header>
       <div className="ai-section-heading"><h2 id="daily-briefing-title">오늘의 브리핑</h2><AIBadge available={aiAvailable} /></div>
-      {date && <time dateTime={date}>{day.format(new Date(date))}</time>}
+      {basis && <UpdateBadge date={basis} suffix="기준" />}
     </header>
     <div className="daily-briefing-body">
-      <h3>{headline}</h3>
+      <h3 className="market-insight"><strong>{headline}</strong></h3>
       <p>{summary}</p>
     </div>
-    {actions && <div className="daily-briefing-actions">{actions}</div>}
-    {children && <details className="daily-briefing-evidence">
-      <summary>판단 근거 <ChevronRight size={16} aria-hidden="true" /></summary>
-      <div className="daily-briefing-evidence-body">{children}</div>
-    </details>}
+    {(actions || children) && <SectionFooter actions={
+      <div className="daily-briefing-controls">
+        {actions && <div className="daily-briefing-actions">{actions}</div>}
+        {children && <SectionDisclosure title="판단 근거" className="daily-briefing-evidence">
+          <div className="daily-briefing-evidence-body">{children}</div>
+        </SectionDisclosure>}
+      </div>
+    } />}
   </section>;
-}
-
-export function BriefingLink({ href, onClick, children }) {
-  const label = <>{children}<ChevronRight size={16} aria-hidden="true" /></>;
-  return href
-    ? <a className="daily-briefing-link" href={href}>{label}</a>
-    : <button className="daily-briefing-link" type="button" onClick={onClick}>{label}</button>;
 }
 
 function ReportEvidence({ report, cited }) {
@@ -108,15 +102,15 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
       summary={waitingForMarket
         ? '최근 미국장 자료를 확인한 뒤 오늘의 판단을 전합니다.'
         : '시장 흐름과 상위 종목은 계속 확인할 수 있습니다.'}
-      actions={<BriefingLink onClick={onRadar}>시장 흐름 보기</BriefingLink>}
+      actions={<SectionAction onClick={onRadar}>시장 흐름 보기</SectionAction>}
     />;
   }
   const companies = action.symbol ? report.run_identities.filter(source => ['MLG', 'TENX'].includes(source.strategy)
     && cited.some(row => row.strategy === source.strategy && row.symbol === action.symbol)) : [];
-  const actions = companies.length > 0 && companies.map(source => <BriefingLink key={source.strategy}
+  const actions = companies.length > 0 && companies.map(source => <SectionAction key={source.strategy}
     onClick={() => onOpenDetail(source.strategy, source.run_id, action.symbol)}>
     {companies.length > 1 ? source.strategy + ' ' : ''}{action.symbol} 종목 보기
-  </BriefingLink>);
+  </SectionAction>);
   return <BriefingCard headline={action.headline} summary={action.rationale} date={report.data_as_of} actions={actions} aiAvailable>
     <ReportEvidence report={report} cited={cited} />
   </BriefingCard>;

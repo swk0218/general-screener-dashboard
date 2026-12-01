@@ -1,5 +1,6 @@
 import { RadarNews } from "../qualitative/Briefing.jsx";
-import { ChevronRight, TriangleAlert, BellOff } from 'lucide-react';
+import { TriangleAlert, BellOff } from 'lucide-react';
+import { SectionDisclosure } from '../../components/SectionElements.jsx';
 import { useRadarPresentation } from './use-radar-presentation.js';
 import { inputGaugeCards, thresholdPosition } from './gauge-model.js';
 import { GaugeCard, InputProvenance, formatRadarNumber as number } from './GaugeCard.jsx';
@@ -11,7 +12,9 @@ import './radar.css';
 
 const BANDS = [['저점 경보','0–19'],['냉각 구간','20–39'],['중립','40–59'],['과열 구간','60–79'],['고점 경보','80–100']];
 function Disclosure({title,children}) {
-  return <details className="radar-explanation"><summary>{title}<ChevronRight size={16} aria-hidden="true" /></summary><div className="radar-detail-content">{children}</div></details>;
+  return <SectionDisclosure className="radar-explanation" title={title}>
+    <div className="radar-detail-content">{children}</div>
+  </SectionDisclosure>;
 }
 
 function DirectionSignal({side,data,unavailable:displayUnavailable,retained}) {

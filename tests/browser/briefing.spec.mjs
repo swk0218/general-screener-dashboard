@@ -17,6 +17,10 @@ async function expectStockGrid(page) {
  await expect(page.locator('.dossier-hero .ai-badge')).toHaveCount(0);
 }
 
+async function stylesOf(locator, properties) {
+  return locator.evaluate((node, keys) => keys.map(key => getComputedStyle(node)[key]), properties);
+}
+
 test('briefing detail, disclosure, navigation and lock preserve scores',async({page},testInfo)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/data/payload.enc.json*',r=>r.fulfill({json:payload}));
@@ -106,11 +110,15 @@ async function openDailyBriefing(page, data) {
   return card;
 }
 
-test('daily briefing leads with the decision and follows the overview grid', async ({ page }) => {
+test('daily briefing uses the overview grid, badges and controls', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  const card = await openDailyBriefing(page, dailyPayload(Date.now()));
+  const at = Date.parse('2026-12-01T16:00:00Z');
+  await page.clock.setFixedTime(at);
+  const card = await openDailyBriefing(page, dailyPayload(at));
   await expect(card.getByText('AI', { exact: true })).toHaveAttribute('data-available', 'true');
+  await expect(card.locator('.update-badge')).toHaveAttribute('datetime', '2026-12-02');
+  await expect(card.locator('.update-badge')).toHaveText('12.02 기준');
   await expect(card.getByRole('heading', { name: 'TEST를 먼저 살펴보세요' })).toBeVisible();
   await expect(card.getByText('새 계약이 실적으로 이어지는지 지켜볼 만합니다.')).toBeVisible();
   await expect(card.getByText(/공시에서 확인한 계약 근거/)).toBeHidden();
@@ -130,6 +138,14 @@ test('daily briefing leads with the decision and follows the overview grid', asy
   }));
   expect(starts).toEqual(starts.map(() => starts[0]));
   const evidence = card.getByText('판단 근거', { exact: true });
+  const radar = page.locator('.overview-radar');
+  const chip = ['height', 'paddingInlineStart', 'borderRadius', 'fontFamily', 'fontSize', 'color', 'backgroundColor'];
+  expect(await stylesOf(card.locator('.ai-badge'), chip)).toEqual(await stylesOf(card.locator('.update-badge'), chip));
+  const action = ['color', 'fontFamily', 'fontSize', 'fontWeight', 'minHeight', 'gap'];
+  expect(await stylesOf(card.locator('.section-footer .section-action'), action))
+    .toEqual(await stylesOf(radar.locator('.section-footer .section-action'), action));
+  expect(await stylesOf(card.locator('.market-insight strong'), ['fontSize', 'fontWeight', 'lineHeight']))
+    .toEqual(await stylesOf(radar.locator('.market-insight strong'), ['fontSize', 'fontWeight', 'lineHeight']));
   await evidence.focus();
   await page.keyboard.press('Enter');
   await expect(card.getByText('공시에서 확인한 계약 근거')).toBeVisible();
@@ -222,6 +238,10 @@ test('authenticated market news has its own AI marker, impact and source disclos
   const section = page.getByRole('region', { name: '시장 주요 뉴스' });
   await expect(section.getByText('AI', { exact: true })).toHaveAttribute('data-available', 'true');
   await expect(page.locator('.radar-gauge .ai-badge')).toHaveCount(0);
+  const heading = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight'];
+  expect(await stylesOf(section.getByRole('heading', { name: '시장 주요 뉴스' }), heading))
+    .toEqual(await stylesOf(page.locator('.radar-gauge .radar-score-meta h2'), heading));
+  await expect(section.locator('.update-badge')).toBeVisible();
   await expect(section.getByText('다음 고용 지표를 확인합니다.', { exact: false })).toBeVisible();
   await section.getByText('근거·출처', { exact: true }).click();
   await expect(section.getByRole('link', { name: '원문' })).toHaveAttribute('href', 'https://example.com/release');
