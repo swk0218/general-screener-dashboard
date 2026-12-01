@@ -83,7 +83,7 @@ function NewsTiming({ news }) {
 function MarketNewsRow({ item, news }) {
   const { impact, watchPoint } = item.presentation;
   const interpreted = impact.direction !== 'unassessed';
-  const title = <><span className="radar-news-title">{item.headline}</span><NewsImpactBadge impact={impact} /></>;
+  const title = <><span className="radar-news-title">{item.headline}</span><NewsImpactBadge impact={impact} compact /></>;
   return <article className="radar-news-row">
     <SectionDisclosure title={title}>
       <div className="radar-news-detail">
@@ -108,14 +108,10 @@ export function RadarNews({value}) {
   const hasNews = news.events.length > 0;
   const aiAvailable = news.status !== 'stale' && (hasNews || news.emptyResultVerified);
   const basis = kstDateKey(news.cacheDataAsOf || news.dataAsOf);
-  const stale = news.status === 'stale';
   return <section className="qualitative-briefing radar-news" data-status={news.status} aria-label="시장 주요 뉴스">
     <header className="radar-news-heading">
       <div className="ai-section-heading"><h2>시장 주요 뉴스</h2><AIBadge available={aiAvailable} /></div>
-      {(stale || basis) && <div className="briefing-header-meta">
-        {stale && <small>이전 자료</small>}
-        {basis && <UpdateBadge date={basis} />}
-      </div>}
+      {basis && <div className="briefing-header-meta"><UpdateBadge date={basis} /></div>}
     </header>
     {hasNews ? news.events.map(item => <MarketNewsRow key={item.id} item={item} news={news} />)
       : <>

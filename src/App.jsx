@@ -690,7 +690,10 @@ function SymbolTimelineTable({ timeline, limit = 10 }) {
     <div className="symbol-timeline-wrap">
       <table className="symbol-timeline-table">
         <thead>
-          <tr><th>선정일</th><th>변화</th><th>미선정 횟수</th><th>순위</th><th>점수</th><th>점수 변화</th><th>연속 선정</th></tr>
+          <tr>
+            <th scope="col">선정일</th><th scope="col">변화</th><th scope="col">미선정 횟수</th>
+            <th scope="col">순위</th><th scope="col">점수</th><th scope="col">점수 변화</th><th scope="col">연속 선정</th>
+          </tr>
         </thead>
         <tbody>
           {entries.map((entry) => (

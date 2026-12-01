@@ -50,6 +50,12 @@
 .dossier-v2 .risk-list strong { color: var(--gs-text); }
 .dossier-v2 .risk-list span { color: var(--gs-muted); font-size: 11px; }
 .dossier-v2 .symbol-timeline-table { font-size: 12px; }
+.dossier-v2 .symbol-timeline-table :is(th, td):first-child { padding-inline-start: 0; }
+.dossier-v2 .symbol-timeline-table :is(th, td):last-child { padding-inline-end: 0; }
+.dossier-v2 .symbol-timeline-table :is(th, td):nth-child(n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 
 .dossier-v2 .dossier-block > .fact-tape {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -255,7 +261,10 @@
   .dossier-v2 .risk-list li { grid-template-columns: 1fr; gap: 4px; }
   .dossier-v2 .dossier-facts > .fact-tape { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dossier-v2 .provenance-details dl > div { grid-template-columns: 100px minmax(0, 1fr); gap: 12px; }
-  .dossier-v2 .section-inline-note { display: block; margin-top: 4px; }
+  .dossier-v2 .section-inline-note { display: block; margin: 4px 0 0; }
+  .dossier-v2 .symbol-timeline-table :is(th, td) { padding: 8px 6px; }
+  .dossier-v2 .symbol-timeline-table th,
+  .dossier-v2 .symbol-timeline-table td:nth-child(6) { white-space: normal; word-break: keep-all; }
   .method-hero-card dd { font-size: 13px; }
   .history-run .history-match { flex-wrap: wrap; gap: 8px; }
 }
@@ -354,9 +363,9 @@
 .app-shell .run-header { border-bottom:0; }
 .app-shell .update-badge,
 .ai-badge.astryx-badge { display:inline-flex; align-items:center; min-height:20px; height:20px; padding:0 7px; border:1px solid var(--gs-divider); border-radius:999px; font:600 10px/1 var(--gs-mono); white-space:nowrap; }
-.app-shell .update-badge,
-.ai-badge.astryx-badge[data-available="true"] { border-color:color-mix(in srgb,var(--gs-cyan) 34%,var(--gs-divider)); background:color-mix(in srgb,var(--gs-cyan) 9%,transparent); color:var(--gs-cyan); }
-.ai-badge.astryx-badge[data-available="false"] { background:transparent; color:var(--gs-muted); }
+.app-shell .update-badge { border-color:color-mix(in srgb,var(--gs-cyan) 34%,var(--gs-divider)); background:color-mix(in srgb,var(--gs-cyan) 9%,transparent); color:var(--gs-cyan); }
+.ai-badge.astryx-badge { border-color:color-mix(in srgb,var(--gs-green) 34%,var(--gs-divider)); background:color-mix(in srgb,var(--gs-green) 9%,transparent); color:var(--gs-green); }
+.ai-badge.astryx-badge[data-available="true"] { background:color-mix(in srgb,var(--gs-green) 16%,transparent); }
 .app-shell .overview-view .visit-changes dd.is-added.has-change { color:var(--gs-cyan); }
 .app-shell .overview-view .visit-changes dd.is-removed.has-change { color:var(--gs-negative); }
 .app-shell .dossier-v2 .dossier-hero dl { grid-template-columns:repeat(4,minmax(0,1fr)); }

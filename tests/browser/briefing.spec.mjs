@@ -16,6 +16,16 @@ async function expectStockGrid(page) {
  }));
  expect(starts).toEqual(starts.map(() => starts[0]));
  await expect(page.locator('.dossier-hero .ai-badge')).toHaveCount(0);
+ const tableGrid = await page.evaluate(() => [
+  '.dossier-v2 > .dossier-grid h2', '.symbol-timeline-table thead th:first-child',
+  '.symbol-timeline-table tbody tr:first-child td:first-child',
+ ].map(selector => {
+  const text = document.createRange();
+  text.selectNodeContents(document.querySelector(selector).firstChild);
+  return text.getBoundingClientRect().left;
+ }));
+ expect(tableGrid).toEqual(tableGrid.map(() => tableGrid[0]));
+ await expect(page.locator('.symbol-timeline-table tbody tr:first-child td:nth-child(5)')).toHaveCSS('text-align', 'right');
 }
 
 async function openStockEvidence(page, symbol) {
@@ -165,7 +175,7 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   const evidence = card.getByText('판단 근거', { exact: true });
   await page.mouse.move(0, 0);
   const radar = page.locator('.overview-radar');
-  const chip = ['height', 'paddingInlineStart', 'borderRadius', 'fontFamily', 'fontSize', 'color', 'backgroundColor'];
+  const chip = ['height', 'paddingInlineStart', 'borderRadius', 'fontFamily', 'fontSize'];
   expect(await stylesOf(card.locator('.ai-badge'), chip)).toEqual(await stylesOf(card.locator('.update-badge'), chip));
   const action = ['color', 'fontFamily', 'fontSize', 'fontWeight', 'minHeight', 'gap'];
   expect(await stylesOf(card.locator('.section-footer .section-action'), action))
@@ -258,7 +268,7 @@ test('authenticated market news has its own AI marker, impact and source disclos
   };
   news.events.push(...['고용 증가세 둔화', '국채 금리 하락'].map((headline, index) => ({
     ...news.events[0], event_id: `TEST_ONLY-${index}`, headline,
-    market_impact: { direction: index ? 'mixed' : 'negative', scope: '미국 주식', condition: '다음 자료 확인 필요' },
+    market_impact: { direction: index ? 'positive' : 'negative', scope: '미국 주식', condition: '다음 자료 확인 필요' },
   })));
   let envelope = encryptNewsFixture(news);
   await page.route('**/data/payload.enc.json*', route => route.fulfill({ json: payload }));
@@ -279,8 +289,9 @@ test('authenticated market news has its own AI marker, impact and source disclos
   await expect(section.locator('.update-badge')).toHaveText(/Updated$/);
   const rows = section.getByRole('article');
   await expect(rows).toHaveCount(3);
+  await expect(section.locator('.news-impact')).toHaveText(['중립', '부정', '긍정']);
   const first = rows.first();
-  await expect(first.locator('summary').first()).toContainText('시장 영향 불확실');
+  await expect(first.locator('.news-impact')).toHaveClass(/is-neutral/);
   await expect(first.locator('.radar-news-detail')).toBeHidden();
   await expect(section.locator('[aria-label="출처 확인 수준"]:visible')).toHaveCount(0);
   await first.getByText('TEST_ONLY 금리 결정 발표', {exact:true}).click();

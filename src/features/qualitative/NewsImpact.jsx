@@ -1,5 +1,10 @@
-export function NewsImpactBadge({ impact }) {
-  return <span className={'event-badge news-impact is-' + impact.direction}>{impact.label}</span>;
+const compactLabels = { positive: '긍정', negative: '부정', neutral: '중립' };
+
+export function NewsImpactBadge({ impact, compact = false }) {
+  const direction = compact && !Object.hasOwn(compactLabels, impact.direction) ? 'neutral' : impact.direction;
+  return <span className={'event-badge news-impact is-' + direction}>
+    {compact ? compactLabels[direction] : impact.label}
+  </span>;
 }
 
 export function NewsImpact({presentation,reviewer=false}) {
