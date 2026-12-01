@@ -1,5 +1,5 @@
 import { BellOff, TriangleAlert } from 'lucide-react';
-import { SectionFooter } from '../../components/SectionElements.jsx';
+import { SectionFooter, UpdateBadge } from '../../components/SectionElements.jsx';
 import { useRadarPresentation } from './use-radar-presentation.js';
 import './radar.css';
 
@@ -11,7 +11,7 @@ export function RadarUpdate({sourceDate=null,basisDate=null}) {
     &&Number.isFinite(Date.parse(`${basis}T00:00:00Z`))
     &&new Date(`${basis}T00:00:00Z`).toISOString().slice(0,10)===basis;
   return <span className="radar-updated">
-    {valid?<span className="radar-basis-date" role="group" aria-label="관측 기준일"><time className="update-badge radar-data-date" title={`자료 기준일 ${basis}`} dateTime={basis}>{basis.slice(5).replace('-','.')} Data</time></span>:<span className="radar-basis-date">기준일 확인 불가</span>}
+    {valid?<span className="radar-basis-date" role="group" aria-label="관측 기준일"><UpdateBadge date={basis} suffix="Data" className="radar-data-date" /></span>:<span className="radar-basis-date">기준일 확인 불가</span>}
   </span>;
 }
 export function RadarHeadline({headline,alert=false}) {

@@ -1,3 +1,8 @@
+import { RunBriefing } from "./features/qualitative/RunBriefing.jsx";
+import { loadRadarNewsDelivery } from "./features/qualitative/news-envelope.js";
+import { StockBriefing, RadarNews, OverviewBriefing } from "./features/qualitative/Briefing.jsx";
+import { StockOpinion } from "./features/qualitative/StockOpinion.jsx";
+import { stockBriefing } from "./features/qualitative/briefing-model.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -24,12 +29,12 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
-import { decryptEnvelope } from "./crypto/envelope.js";
+import { decryptEnvelope, EnvelopeDecryptionError, EnvelopeValidationError } from "./crypto/envelope.js";
 import { AppErrorBoundary } from "./components/AppErrorBoundary.jsx";
 import { assertDashboardPayload } from "./data/contract.js";
 import { quarantineDashboardPayload } from "./data/payload-quarantine.js";
 import { ReturnComparisonChart } from "./features/performance/ReturnComparisonChart.jsx";
-import { UpdateBadge, SectionFooter } from "./components/SectionElements.jsx";
+import { UpdateBadge, SectionDisclosure, SectionFooter } from "./components/SectionElements.jsx";
 import { RadarSummary } from "./features/radar/RadarSummary.jsx";
 import { RadarView } from "./features/radar/RadarView.jsx";
 import { loadSeasonalityDelivery } from "./features/radar/seasonality-envelope.js";
@@ -38,6 +43,7 @@ import {
   getPerformanceState,
   createDashboardIndex,
   getIndexedRecommendation,
+  getIndexedStockBriefing,
   getIndexedRunChanges,
   getIndexedRunRecommendations,
   getRecommendationDetail,
@@ -260,15 +266,18 @@ function returnTone(value) {
 
 function transitionLabel(transition) {
   const status = String(transition?.status || "").toUpperCase();
+  if (transition?.isBaseline) return "첫 기록";
   if (status === "NEW") return "신규 진입";
   if (status === "RE-ENTRY") return "재진입";
   if (status === "EXIT") return "제외";
+  if (transition?.rankingBasisChanged) return "순위 기준 변경";
   if (transition?.scoreBasisChanged) return "산식 변경";
   return formatSigned(transition?.scoreDelta);
 }
 
 function transitionTone(transition) {
   const status = String(transition?.status || "").toUpperCase();
+  if (transition?.isBaseline) return "is-neutral";
   if (status === "NEW" || status === "RE-ENTRY") return "is-positive";
   if (status === "EXIT") return "is-negative";
   return returnTone(transition?.scoreDelta);
@@ -303,6 +312,8 @@ function useHashRoute() {
   return [route, navigate];
 }
 
+class DashboardPayloadError extends Error {}
+
 function UnlockScreen({ envelope, envelopeError, onUnlock }) {
   const [passphrase, setPassphrase] = useState("");
   const [error, setError] = useState("");
@@ -316,9 +327,17 @@ function UnlockScreen({ envelope, envelopeError, onUnlock }) {
     try {
       await onUnlock(passphrase);
       setPassphrase("");
-    } catch {
+    } catch (error) {
       setPassphrase("");
-      setError("암호문구가 맞지 않거나 데이터가 손상되었습니다.");
+      if (error instanceof DashboardPayloadError) {
+        setError("데이터를 복호화했지만 스크리너 형식을 확인하지 못했습니다. 게시된 데이터를 확인해 주세요.");
+      } else if (error instanceof EnvelopeDecryptionError) {
+        setError("암호문구가 맞지 않거나 데이터가 손상되었습니다.");
+      } else if (error instanceof EnvelopeValidationError) {
+        setError("암호화된 파일 형식을 확인하지 못했습니다. 게시된 데이터를 확인해 주세요.");
+      } else {
+        setError("현재 환경에서 스크리너 데이터를 열 수 없습니다.");
+      }
     } finally {
       setIsUnlocking(false);
     }
@@ -671,17 +690,20 @@ function SymbolTimelineTable({ timeline, limit = 10 }) {
     <div className="symbol-timeline-wrap">
       <table className="symbol-timeline-table">
         <thead>
-          <tr><th>선정일</th><th>변화</th><th>미선정 횟수</th><th>순위</th><th>점수</th><th>점수 변화</th><th>연속 선정</th></tr>
+          <tr>
+            <th scope="col">선정일</th><th scope="col">변화</th><th scope="col">미선정 횟수</th>
+            <th scope="col">순위</th><th scope="col">점수</th><th scope="col">점수 변화</th><th scope="col">연속 선정</th>
+          </tr>
         </thead>
         <tbody>
           {entries.map((entry) => (
             <tr key={`${entry.runId}:${entry.status}`}>
               <td>{formatDate(entry.reportDate || entry.reportCreatedAt)}</td>
-              <td className={`timeline-state is-${entry.status.toLowerCase()}`}>{{ NEW: "신규 진입", "RE-ENTRY": "재진입", RETAINED: "유지", EXIT: "제외" }[entry.status] || entry.status}</td>
+              <td className={`timeline-state is-${entry.status.toLowerCase()}`}>{entry.isBaseline ? "첫 기록" : { NEW: "신규 진입", "RE-ENTRY": "재진입", RETAINED: "유지", EXIT: "제외" }[entry.status] || entry.status}</td>
               <td>{entry.missingRunCount ? `${entry.missingRunCount}회` : "—"}</td>
               <td>{entry.currentRank ?? "—"}</td>
               <td>{formatNumber(entry.currentScore)}</td>
-              <td>{entry.scoreBasisChanged ? "산식 변경" : entry.status === "NEW" ? "—" : formatSigned(entry.scoreDelta)}</td>
+              <td>{entry.rankingBasisChanged ? "순위 기준 변경" : entry.scoreBasisChanged ? "산식 변경" : entry.status === "NEW" ? "—" : formatSigned(entry.scoreDelta)}</td>
               <td>{entry.status === "EXIT" ? "종료" : `${entry.streak}회`}</td>
             </tr>
           ))}
@@ -691,11 +713,12 @@ function SymbolTimelineTable({ timeline, limit = 10 }) {
   );
 }
 
-function DetailPanel({ recommendation, strategy, run, timeline, onClose, onOpenFull, compact = false, full = false }) {
+function DetailPanel({ recommendation, strategy, run, timeline, opinion, onClose, onOpenFull, compact = false, full = false }) {
   if (!recommendation) {
     return <aside className="detail-panel empty-detail">종목을 선택하면 상세 근거가 표시됩니다.</aside>;
   }
   const detail = getRecommendationDetail(recommendation);
+  const briefing = stockBriefing(recommendation);
   const nativeTenx = recommendation.strategy === "TENX" && detail.scoreBreakdown?.score_name === "tenx_score";
   const visibleDrivers = nativeTenx
     ? detail.drivers.map((item) => ({ ...item, basis: null, value: readableTenxText(item.value) }))
@@ -746,21 +769,26 @@ function DetailPanel({ recommendation, strategy, run, timeline, onClose, onOpenF
             <div><dt>최근 종가</dt><dd>{displayCurrentPrice}{hasCurrentPrice ? <small className="metric-as-of">{recommendation.current_price_as_of} 기준</small> : null}</dd></div>
           </dl>
         </header>
+        <StockOpinion symbol={recommendation.symbol} opinion={opinion} />
+        <SectionDisclosure className="dossier-evidence" title="판단 근거">
+          <div className="dossier-grid">
+            <section className="dossier-block">
+              <h2>선정 근거</h2>
+              <EvidenceList items={primaryEvidence} />
+              {detail.catalyst ? <p className="detail-catalyst">{nativeTenx ? "두 전망연도의 성장률은 같은 기준연도 대비 애널리스트 예상치입니다." : detail.catalyst}</p> : null}
+            </section>
+
+            <section className="dossier-block">
+              <h2>유의할 점</h2>
+              {detail.risks.length ? <RiskList risks={detail.risks} /> : !dataCautions.length ? <p>이 실행에 별도 위험 설명이 수록되지 않았습니다.</p> : null}
+              <EvidenceList items={dataCautions} />
+              {!nativeTenx && detail.hasRichDetail && detail.summary ? <p className="selection-caution-note">{detail.summary.replace(/^최종 기준 통과;\s*단,\s*/, "유의 항목: ").replace(/경기민감도$/, "경기 변동에 따른 실적 변화")}</p> : null}
+              <FactTape items={timingFacts} />
+            </section>
+          </div>
+          <StockBriefing recommendation={recommendation} value={briefing} />
+        </SectionDisclosure>
         <div className="dossier-grid">
-          <section className="dossier-block">
-            <h2>선정 근거</h2>
-            <EvidenceList items={primaryEvidence} />
-            {detail.catalyst ? <p className="detail-catalyst">{nativeTenx ? "두 전망연도 모두 같은 기준연도 대비 성장률입니다. 회사 가이던스가 아닌 애널리스트 예상치입니다." : detail.catalyst}</p> : null}
-          </section>
-
-          <section className="dossier-block">
-            <h2>유의할 점</h2>
-            {detail.risks.length ? <RiskList risks={detail.risks} /> : !dataCautions.length ? <p>이 실행에 별도 위험 설명이 수록되지 않았습니다.</p> : null}
-            <EvidenceList items={dataCautions} />
-            {!nativeTenx && detail.hasRichDetail && detail.summary ? <p className="selection-caution-note">{detail.summary.replace(/^최종 기준 통과;\s*단,\s*/, "유의 항목: ").replace(/경기민감도$/, "경기 변동에 따른 실적 변화")}</p> : null}
-            <FactTape items={timingFacts} />
-          </section>
-
           <section className="dossier-block is-wide">
             <h2>종목 이력 <span className="section-inline-note">{timeline?.selectedRunCount || 0}회 선정 · 최장 {timeline?.maxStreak || 0}회 연속</span></h2>
             <SymbolTimelineTable timeline={timeline} />
@@ -786,7 +814,7 @@ function DetailPanel({ recommendation, strategy, run, timeline, onClose, onOpenF
             <div><dt>신호 ID</dt><dd>{recommendation.signal_id || "—"}</dd></div>
             <div><dt>보고 시각</dt><dd>{formatKst(run?.report_created_at)}</dd></div>
             <div><dt>소스 SHA</dt><dd>{run?.sha || run?.commit_sha || recommendation.source_sha || "—"}</dd></div>
-            <div><dt>선정 가격 기준</dt><dd>{priceBasisLabel(recommendation.screening_price_basis) || "보관값"}{recommendation.screening_price_as_of ? ` · ${recommendation.screening_price_as_of}` : ""}</dd></div>
+            <div><dt>선정 가격 기준</dt><dd>{priceBasisLabel(recommendation.screening_price_basis) || (hasValue(recommendation.screening_price) ? "보관값" : "미수록")}{recommendation.screening_price_as_of ? ` · ${recommendation.screening_price_as_of}` : ""}</dd></div>
             <div><dt>최근 종가 기준</dt><dd>{priceBasisLabel(recommendation.current_price_basis) || "—"}{recommendation.current_price_as_of ? ` · ${recommendation.current_price_as_of}` : ""}</dd></div>
           </dl>
         </details>
@@ -809,6 +837,7 @@ function DetailPanel({ recommendation, strategy, run, timeline, onClose, onOpenF
         <div><dt>최근 종가</dt><dd className="preview-number">{displayCurrentPrice}{hasCurrentPrice ? <small className="metric-as-of">{recommendation.current_price_as_of} 기준</small> : null}</dd></div>
         {recommendation.sector ? <div><dt>섹터</dt><dd>{recommendation.sector}</dd></div> : null}
       </dl>
+      <StockOpinion symbol={recommendation.symbol} opinion={opinion} compact />
       <section className="detail-summary">
         <h3>선정 근거</h3>
         <EvidenceList items={primaryEvidence} limit={2} />
@@ -978,6 +1007,7 @@ function SelectionView({ payload, index, strategy, query, setQuery, selectedRunI
       .map((item) => [item.symbol, item]),
   );
   const selectedTimeline = resolvedSelected ? getSymbolTimeline(index, strategy, resolvedSelected.symbol) : null;
+  const selectedOpinion = resolvedSelected ? getIndexedStockBriefing(index, strategy, currentRun.run_id, resolvedSelected.symbol) : null;
   const isHistorical = Boolean(currentRun && latestRun && String(currentRun.run_id) !== String(latestRun.run_id));
 
   useEffect(() => {
@@ -1009,30 +1039,37 @@ function SelectionView({ payload, index, strategy, query, setQuery, selectedRunI
     }
   }
 
+  const modeBar = (
+    <section className="screener-mode-bar" aria-label="스크리너 선택">
+      <StrategyModeControl strategy={strategy} onChange={onStrategy} />
+    </section>
+  );
   if (!currentRun) {
     return (
-      <section className="secondary-view empty-route-state">
-        <p>GENERAL / {strategy}</p>
-        {requestedRunMissing ? (
-          <>
-            <h1>요청한 실행을 찾을 수 없습니다.</h1>
-            <span>이 실행 ID는 현재 보관 데이터에 없으므로 최신 목록으로 자동 변경하지 않았습니다.</span>
-            <button type="button" className="route-back" onClick={onLatest}>최신 실행으로</button>
-          </>
-        ) : null}
-        <div hidden={requestedRunMissing}>
-        <h1>공식 실행이 아직 없습니다.</h1>
-        <span>엔진이 검증된 실행을 게시하면 추천 목록이 표시됩니다.</span>
-        </div>
-      </section>
+      <div className="selection-view">
+        {modeBar}
+        <section className="secondary-view empty-route-state">
+          <p>GENERAL / {strategy}</p>
+          {requestedRunMissing ? (
+            <>
+              <h1>요청한 실행을 찾을 수 없습니다.</h1>
+              <span>이 실행 ID는 현재 보관 데이터에 없으므로 최신 목록으로 자동 변경하지 않았습니다.</span>
+              <button type="button" className="route-back" onClick={onLatest}>최신 실행으로</button>
+            </>
+          ) : (
+            <>
+              <h1>공식 실행이 아직 없습니다.</h1>
+              <span>엔진이 검증된 실행을 게시하면 추천 목록이 표시됩니다.</span>
+            </>
+          )}
+        </section>
+      </div>
     );
   }
 
   return (
     <div className="selection-view">
-      <section className="screener-mode-bar" aria-label="스크리너 선택">
-        <StrategyModeControl strategy={strategy} onChange={onStrategy} />
-      </section>
+      {modeBar}
           <div className="selection-filter">
             <TextInput
               label="현재 실행 종목 필터"
@@ -1083,6 +1120,7 @@ function SelectionView({ payload, index, strategy, query, setQuery, selectedRunI
             strategy={strategy}
             run={currentRun}
             timeline={selectedTimeline}
+            opinion={selectedOpinion}
             onOpenFull={() => resolvedSelected && onOpenDetail(currentRun.run_id, resolvedSelected.symbol)}
           />
         </div>
@@ -1115,6 +1153,7 @@ function SelectionView({ payload, index, strategy, query, setQuery, selectedRunI
                 strategy={strategy}
                 run={currentRun}
                 timeline={selectedTimeline}
+                opinion={selectedOpinion}
                 onClose={closeTabletDrawer}
                 onOpenFull={() => resolvedSelected && onOpenDetail(currentRun.run_id, resolvedSelected.symbol)}
                 compact
@@ -1127,7 +1166,7 @@ function SelectionView({ payload, index, strategy, query, setQuery, selectedRunI
   );
 }
 
-function OverviewView({ payload, index, radar, radarStatus, onRadar, onStrategy, onOpenDetail, onPerformance, onHistory }) {
+function OverviewView({ payload, index, radar, radarStatus, radarNews, briefing, onRadar, onStrategy, onOpenDetail, onPerformance, onHistory }) {
   const latestRuns = Object.keys(STRATEGIES).map((strategy) => {
     const strategyRuns = index.runsByStrategy.get(strategy) || [];
     const run = strategyRuns[0] || null;
@@ -1143,6 +1182,7 @@ function OverviewView({ payload, index, radar, radarStatus, onRadar, onStrategy,
       strategy,
       run,
       picks,
+      isBaseline: changes?.isBaseline,
       added,
       removed,
       retained,
@@ -1165,7 +1205,10 @@ function OverviewView({ payload, index, radar, radarStatus, onRadar, onStrategy,
     <section className="secondary-view overview-view overview-v2">
       <h1 className="sr-only">대시보드</h1>
 
+      {briefing ?? <RunBriefing report={payload.run_briefing} onOpenDetail={onOpenDetail} onRadar={onRadar} />}
       <RadarSummary delivery={radar} status={radarStatus} onOpen={onRadar} />
+      <RadarNews value={radarNews} />
+      <OverviewBriefing runs={latestRuns} onOpenDetail={onOpenDetail} />
       <section className="overview-screening" aria-labelledby="screening-changes-title">
       <h2 id="screening-changes-title">스크리닝 변화</h2>
       <section className="since-visit" aria-label="최근 실행 변화">
@@ -1177,11 +1220,13 @@ function OverviewView({ payload, index, radar, radarStatus, onRadar, onStrategy,
                 <ChevronRight size={16} aria-hidden="true" />
                 {item.run ? <UpdateBadge date={item.run.report_date || item.run.report_created_at} /> : null}
               </span>
-              <dl className="visit-changes">
+              {!item.run || item.isBaseline ? (
+                <dl className="visit-changes"><div><dt>비교 기준</dt><dd>{item.run ? "첫 기록 · 이전 실행 없음" : "공식 실행 없음"}</dd></div></dl>
+              ) : <dl className="visit-changes">
                 <div><dt>새 진입</dt><dd className={`is-added${item.added.length ? " has-change" : ""}`}>{item.added.length ? `+ ${item.added.join(" · ")}` : "없음"}</dd></div>
                 <div><dt>제외</dt><dd className={`is-removed${item.removed.length ? " has-change" : ""}`}>{item.removed.length ? `− ${item.removed.join(" · ")}` : "없음"}</dd></div>
                 <div><dt>유지 / 순위</dt><dd>{item.retained.length} · ↑{item.rankUp} ↓{item.rankDown}</dd></div>
-              </dl>
+              </dl>}
             </button>
           ))}
         </div>
@@ -1569,17 +1614,19 @@ function FullDetailView({ payload, index, route, onBack }) {
         </div>
       </header>
       <DetailPanel
+        key={`${route.strategy}:${route.runId}:${route.symbol}`}
         recommendation={recommendation}
         strategy={route.strategy}
         run={run}
         timeline={timeline}
+        opinion={getIndexedStockBriefing(index, route.strategy, route.runId, route.symbol)}
         full
       />
     </section>
   );
 }
 
-function Dashboard({ payload, radar, radarStatus, seasonality, onLock }) {
+export function Dashboard({ payload, radar, radarStatus, radarNews, seasonality, onLock, reviewContext = null, reviewBriefing = null }) {
   const [route, navigate] = useHashRoute();
   const [globalQuery, setGlobalQuery] = useState("");
   const [selectionQuery, setSelectionQuery] = useState("");
@@ -1622,7 +1669,8 @@ function Dashboard({ payload, radar, radarStatus, seasonality, onLock }) {
   function navigateItem(id) {
     setGlobalQuery("");
     if (id === "screener") {
-      selectStrategy(strategy);
+      const available = Object.keys(STRATEGIES).find(key => index.runsByStrategy.get(key)?.length);
+      selectStrategy(latestStrategyRun ? strategy : available || strategy);
       return;
     }
     if (id === "performance") {
@@ -1648,7 +1696,8 @@ function Dashboard({ payload, radar, radarStatus, seasonality, onLock }) {
     content = (
       <OverviewView
         radar={radar}
-        radarStatus={radarStatus}
+        radarStatus={radarStatus} radarNews={radarNews}
+        briefing={reviewBriefing}
         onRadar={() => navigate({ view: "radar", strategy })}
         payload={payload}
         index={index}
@@ -1659,7 +1708,7 @@ function Dashboard({ payload, radar, radarStatus, seasonality, onLock }) {
       />
     );
   } else if (route.view === "radar") {
-    content = <RadarView delivery={radar} status={radarStatus} seasonality={seasonality} />;
+    content = <RadarView delivery={radar} status={radarStatus} radarNews={radarNews} seasonality={seasonality} />;
   } else if (route.view === "history") {
     content = <HistoryView payload={payload} index={index} onStrategy={selectStrategy} />;
   } else if (route.view === "performance") {
@@ -1718,7 +1767,7 @@ function Dashboard({ payload, radar, radarStatus, seasonality, onLock }) {
         onLock={onLock}
       />
       <SideNav activeView={route.view} onNavigate={navigateItem} onLock={onLock} />
-      <main className="workspace" id="main-content" ref={mainRef} tabIndex={-1}>{content}</main>
+      <main className="workspace" id="main-content" ref={mainRef} tabIndex={-1}>{reviewContext}{content}</main>
       <MobileNav activeView={route.view} onNavigate={navigateItem} />
     </div>
   );
@@ -1731,6 +1780,7 @@ export function App() {
   const [radar, setRadar] = useState(null);
   const [radarStatus, setRadarStatus] = useState(null);
   const [seasonality, setSeasonality] = useState(null);
+  const [radarNews, setRadarNews] = useState(null);
   const radarRequest = useRef(null);
   const unlockGeneration = useRef(0);
   const [dashboardRevision, setDashboardRevision] = useState(0);
@@ -1756,8 +1806,12 @@ export function App() {
 
   async function unlock(passphrase) {
     const decrypted = await decryptEnvelope(envelope, passphrase);
-    const validated = assertDashboardPayload(decrypted);
-    setPayload(assertDashboardPayload(quarantineDashboardPayload(validated)));
+    try {
+      const validated = assertDashboardPayload(decrypted, {omitInvalidBriefing: true});
+      setPayload(assertDashboardPayload(quarantineDashboardPayload(validated), {omitInvalidBriefing: true}));
+    } catch {
+      throw new DashboardPayloadError();
+    }
     const generation = ++unlockGeneration.current;
     radarRequest.current?.abort();
     const controller = new AbortController();
@@ -1765,6 +1819,12 @@ export function App() {
     setRadar(null);
     setRadarStatus(null);
     setSeasonality(null);
+    setRadarNews(null);
+    if(import.meta.env.VITE_GPT_NEWS_ENABLED === "true") {
+      loadRadarNewsDelivery(`${import.meta.env.BASE_URL}data/radar-news.enc.json`, passphrase, controller.signal)
+        .then(value => { if(unlockGeneration.current === generation) setRadarNews(value); })
+        .catch(() => { if(unlockGeneration.current === generation) setRadarNews({schema_version:'radar_news_v1',status:'unavailable',affects_beta:false,events:[]}); });
+    }
     loadSeasonalityDelivery(`${import.meta.env.BASE_URL}data/radar-seasonality.enc.json`, passphrase, controller.signal)
       .then(value => { if (unlockGeneration.current === generation) setSeasonality(value); })
       .catch(() => { if (unlockGeneration.current === generation) setSeasonality(null); });
@@ -1780,6 +1840,7 @@ export function App() {
     setRadar(null);
     setRadarStatus(null);
     setSeasonality(null);
+    setRadarNews(null);
     setPayload(null);
   }
 
@@ -1793,7 +1854,7 @@ export function App() {
           onRetry={() => setDashboardRevision((current) => current + 1)}
           onLock={lock}
         >
-          <Dashboard payload={payload} radar={radar} radarStatus={radarStatus} seasonality={seasonality} onLock={lock} />
+          <Dashboard payload={payload} radar={radar} radarStatus={radarStatus} radarNews={radarNews} seasonality={seasonality} onLock={lock} />
         </AppErrorBoundary>
       ) : (
         <UnlockScreen envelope={envelope} envelopeError={envelopeError} onUnlock={unlock} />
@@ -1801,3 +1862,4 @@ export function App() {
     </Theme>
   );
 }
+

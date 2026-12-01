@@ -1,0 +1,151 @@
+import { useEffect, useState } from 'react';
+import { kstDateKey, SectionDisclosure, SectionFooter, UpdateBadge } from '../../components/SectionElements.jsx';
+import { stockBriefing, radarBriefing } from './briefing-model.js';
+import { AIBadge } from './AIBadge.jsx';
+import {NewsImpactBadge} from './NewsImpact.jsx';
+import {NewsCoverage,NewsEvidenceSummary,NewsSourceEvidence,newsEmptyCopy} from './NewsEvidence.jsx';
+import './briefing.css';
+const time = value => value ? new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})+' KST' : '미확인';
+const number = value => typeof value==='number'?value.toLocaleString('ko-KR',{maximumFractionDigits:2}):value;
+function Clock({label,value}) { return <span>{label} <time dateTime={value||undefined}>{time(value)}</time></span>; }
+function Evidence({item, children}) {
+  return <SectionDisclosure className="briefing-evidence" title="근거·출처">{children}<div className="briefing-clocks">{item.publicationTimeUnverified?<span>보도 표기 {item.publishedAt} · 원문 시각 미확인</span>:item.publicationTimeUnknown?<span>발표 {item.publishedAt} · 시간대 미확인</span>:<Clock label="발표" value={item.publishedAt}/>} {item.observedAt?<Clock label="수집 확인" value={item.observedAt}/>:null}</div>
+    <ul>{item.sources.map((source,index)=><li key={`${source.url}-${index}`}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a>{Object.hasOwn(source,'sourceVerification')&&<NewsSourceEvidence source={source}/>} {source.quote?<p>{source.quote}</p>:null}</li>)}</ul></SectionDisclosure>;
+}
+function StockEvent({item}) {
+  return <article className="briefing-stock-event"><div className="briefing-event-heading"><span className={'event-badge is-'+item.assessment.tone}>{item.assessment.label}</span>{item.assessment.note&&<small>{item.assessment.note}</small>}</div><p>{item.summary}</p><Evidence item={item}/></article>;
+}
+const sentences = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko', { granularity: 'sentence' }) : null;
+
+function lead(text) {
+  if (!text || !sentences) return text;
+  return Array.from(sentences.segment(text), part => part.segment).slice(0, 2).join('').trim();
+}
+
+function StockEvidence({ value, summary, noCandidates }) {
+  const eligible = value.events.filter(event => !event.assessment.excluded);
+  const excluded = value.events.filter(event => event.assessment.excluded);
+  const notes = [...new Set([
+    !value.events.length && value.summary, noCandidates && value.label, value.reason,
+    value.scopeCopy, value.collectionCopy, value.coverageCopy, value.claimCopy, value.legacyCopy,
+  ])].filter(copy => copy && copy !== summary);
+  return <SectionDisclosure className="briefing-evidence" title="평가 근거">
+    {notes.map(copy => <p className="briefing-note" key={copy}>{copy}</p>)}
+    {value.scores.length > 0 && <dl className="briefing-scores">
+      {value.scores.map(([label, score]) => <div key={label}><dt>{label}</dt><dd>{number(score)}</dd></div>)}
+    </dl>}
+    {value.rankingCopy && <p className="briefing-note">{value.rankingCopy}</p>}
+    {(value.dataAsOf || value.analyzedAt) && <div className="briefing-clocks">
+      {value.dataAsOf && <Clock label="자료 기준" value={value.dataAsOf} />}
+      {value.analyzedAt && <Clock label="분석" value={value.analyzedAt} />}
+    </div>}
+    {eligible.slice(0, 3).map(item => <StockEvent key={item.id} item={item} />)}
+    {eligible.length > 3 && <SectionDisclosure className="briefing-evidence" title={`다른 사업 사건 ${eligible.length - 3}건`}>
+      {eligible.slice(3).map(item => <StockEvent key={item.id} item={item} />)}
+    </SectionDisclosure>}
+    {excluded.length > 0 && <SectionDisclosure className="briefing-evidence briefing-excluded" title={`점수 제외 ${excluded.length}건`}>
+      {excluded.map(item => <StockEvent key={item.id} item={item} />)}
+    </SectionDisclosure>}
+    {value.aiEvidence && <div><p>{value.aiEvidence.summary}</p><Evidence item={value.aiEvidence} /></div>}
+  </SectionDisclosure>;
+}
+
+export function StockBriefing({ recommendation, value = stockBriefing(recommendation) }) {
+  if (!value) return null;
+  const noModel = recommendation.qualitative.model === 'not_used';
+  const noCandidates = value.status === 'evaluated' && noModel;
+  const aiAvailable = ['ready', 'evaluated', 'cached'].includes(value.status) && !noModel;
+  const status = value.claimCopy ? '일부 근거 미확인' : value.status === 'evaluated' ? null : value.label;
+  const summary = noCandidates ? '확인한 자료에서 평가할 사업 소식을 찾지 못했습니다.'
+    : aiAvailable ? lead(value.summary) : '이 종목의 AI 분석 결과를 확인할 수 없습니다.';
+  const hasDetails = Boolean(value.summary || value.reason || value.scores.length || value.legacyCopy);
+  return <section className="qualitative-briefing stock-briefing" data-status={value.status} aria-label={`${recommendation.symbol} 정성 분석`}>
+    <header>
+      <div className="ai-section-heading"><h3>정성 근거</h3><AIBadge available={aiAvailable} /></div>
+      {status && <small>{status}</small>}
+    </header>
+    <p className="analysis-lead">{summary}</p>
+    {value.legacyCopy && <p className="briefing-note">이전 위험 관찰 기록을 유지하고 있습니다.</p>}
+    {hasDetails && <StockEvidence value={value} summary={summary} noCandidates={noCandidates} />}
+  </section>;
+}
+
+function NewsTiming({ news }) {
+  return <>
+    <NewsCoverage news={news} />
+    <div className="briefing-clocks">
+      {news.dataAsOf && <Clock label="자료 기준" value={news.cacheDataAsOf || news.dataAsOf} />}
+      {news.analyzedAt && <Clock label="분석" value={news.analyzedAt} />}
+    </div>
+  </>;
+}
+
+function MarketNewsRow({ item, news }) {
+  const { impact, watchPoint } = item.presentation;
+  const interpreted = impact.direction !== 'unassessed';
+  const title = <><span className="radar-news-title">{item.headline}</span><NewsImpactBadge impact={impact} compact /></>;
+  return <article className="radar-news-row">
+    <SectionDisclosure title={title}>
+      <div className="radar-news-detail">
+        <p>{item.why}</p>
+        {interpreted && <p><strong>다음에 볼 것</strong> {watchPoint}</p>}
+        <Evidence item={item}>
+          {item.summary !== item.why && <p>{item.summary}</p>}
+          {impact.scope && <p>{impact.scope} · {impact.condition}</p>}
+          <NewsEvidenceSummary item={item} />
+          <NewsTiming news={news} />
+        </Evidence>
+      </div>
+    </SectionDisclosure>
+  </article>;
+}
+
+export function RadarNews({value}) {
+  const [now,setNow]=useState(()=>Date.now());
+  useEffect(()=>{const refresh=()=>setNow(Date.now());const timer=setInterval(refresh,60000);window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);};},[]);
+  const news=radarBriefing(value,now);
+  if(!news)return null;
+  const hasNews = news.events.length > 0;
+  const aiAvailable = news.status !== 'stale' && (hasNews || news.emptyResultVerified);
+  const basis = kstDateKey(news.cacheDataAsOf || news.dataAsOf);
+  return <section className="qualitative-briefing radar-news" data-status={news.status} aria-label="시장 주요 뉴스">
+    <header className="radar-news-heading">
+      <div className="ai-section-heading"><h2>시장 주요 뉴스</h2><AIBadge available={aiAvailable} /></div>
+      {basis && <div className="briefing-header-meta"><UpdateBadge date={basis} /></div>}
+    </header>
+    {hasNews ? news.events.map(item => <MarketNewsRow key={item.id} item={item} news={news} />)
+      : <>
+        <p role="status">{newsEmptyCopy(news)}</p>
+        {(news.dataAsOf || news.analyzedAt || news.coverageCopy) &&
+          <SectionDisclosure className="briefing-evidence" title="자료 범위와 시점"><NewsTiming news={news} /></SectionDisclosure>}
+      </>}
+  </section>;
+}
+export function OverviewBriefing({ runs, onOpenDetail }) {
+  const entries = [];
+  for (const { picks } of runs) {
+    for (const pick of picks) {
+      const briefing = stockBriefing(pick);
+      const summary = briefing?.events.find(event => !event.assessment.excluded)?.summary
+        || briefing?.aiEvidence?.summary;
+      if (summary) {
+        entries.push({ pick, summary });
+        break;
+      }
+    }
+  }
+  if (!entries.length) return null;
+  return <section className="overview-briefing" aria-labelledby="overview-briefing-title">
+    <header><div className="ai-section-heading"><h2 id="overview-briefing-title">종목별 사업 소식</h2><AIBadge available /></div></header>
+    <div className="mini-strategy-grid">
+      {entries.map(({ pick, summary }) => <article key={pick.strategy}>
+        <h3>{pick.symbol}</h3>
+        <p>{lead(summary)}</p>
+        <SectionFooter onClick={() => onOpenDetail(pick.strategy, pick.run_id, pick.symbol)}>
+          {pick.symbol} 종목 보기
+        </SectionFooter>
+      </article>)}
+    </div>
+  </section>;
+}
+
