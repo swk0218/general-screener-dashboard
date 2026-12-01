@@ -17,16 +17,17 @@ function Clock({ value }) {
   return <time dateTime={value}>{clock.format(new Date(value))} KST</time>;
 }
 
-export function BriefingCard({ headline, summary, date, actions, children, aiAvailable = false }) {
+export function BriefingCard({ headline, summary, reconsider, date, actions, children, aiAvailable = false }) {
   const basis = kstDateKey(date);
   return <section className="daily-briefing" aria-labelledby="daily-briefing-title">
     <header>
       <div className="ai-section-heading"><h2 id="daily-briefing-title">오늘의 브리핑</h2><AIBadge available={aiAvailable} /></div>
-      {basis && <UpdateBadge date={basis} suffix="기준" />}
+      {basis && <UpdateBadge date={basis} />}
     </header>
     <div className="daily-briefing-body">
       <h3 className="market-insight"><strong>{headline}</strong></h3>
       <p>{summary}</p>
+      {reconsider && <p className="daily-briefing-reconsider"><strong>다시 볼 때</strong> {reconsider}</p>}
     </div>
     {(actions || children) && <SectionFooter actions={
       <div className="daily-briefing-controls">
@@ -41,10 +42,9 @@ export function BriefingCard({ headline, summary, date, actions, children, aiAva
 
 function ReportEvidence({ report, cited }) {
   return <>
-    <dl className="daily-briefing-conditions">
+    {report.action.watch_trigger !== report.action.reversal_trigger && <dl className="daily-briefing-conditions">
       <div><dt>다음에 볼 것</dt><dd>{report.action.watch_trigger}</dd></div>
-      <div><dt>판단을 바꿀 때</dt><dd>{report.action.reversal_trigger}</dd></div>
-    </dl>
+    </dl>}
     <div className="daily-briefing-sources">
       {report.run_identities.map(source => {
         const facts = cited.filter(item => item.strategy === source.strategy);
@@ -98,10 +98,10 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
     const waitingForMarket = !expired && report.reason === 'insufficient_current_context';
     return <BriefingCard
       date={expired ? null : report.data_as_of}
-      headline={waitingForMarket ? '최신 시장 흐름을 기다리고 있습니다' : '오늘의 브리핑이 아직 없습니다'}
+      headline={waitingForMarket ? '오늘 판단은 새 미국장 자료가 나온 뒤에' : '오늘의 판단을 확인할 수 없습니다'}
       summary={waitingForMarket
-        ? '최근 미국장 자료를 확인한 뒤 오늘의 판단을 전합니다.'
-        : '시장 흐름과 상위 종목은 계속 확인할 수 있습니다.'}
+        ? '새 장 마감 자료가 들어오면 시장 분위기가 달라졌는지 확인합니다.'
+        : '지금 볼 수 있는 시장 흐름과 상위 종목을 확인하세요.'}
       actions={<SectionAction onClick={onRadar}>시장 흐름 보기</SectionAction>}
     />;
   }
@@ -111,7 +111,9 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
     onClick={() => onOpenDetail(source.strategy, source.run_id, action.symbol)}>
     {companies.length > 1 ? source.strategy + ' ' : ''}{action.symbol} 종목 보기
   </SectionAction>);
-  return <BriefingCard headline={action.headline} summary={action.rationale} date={report.data_as_of} actions={actions} aiAvailable>
+  const reconsider = action.reversal_trigger === action.rationale ? null : action.reversal_trigger;
+  return <BriefingCard headline={action.headline} summary={action.rationale} reconsider={reconsider}
+    date={report.data_as_of} actions={actions} aiAvailable>
     <ReportEvidence report={report} cited={cited} />
   </BriefingCard>;
 }

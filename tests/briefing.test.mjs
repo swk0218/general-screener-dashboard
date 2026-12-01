@@ -22,12 +22,12 @@ test('TENX opinion balances confirmed business progress with weakening per-share
  const drivers = {growth: '연간 CAGR +95.0%; GP CAGR +143.0%', per_share_growth: '주당 매출 -0.3%; 주당 GP +0.6%'};
  const before = structuredClone(row);
  const opinion = opinionFor(row, drivers);
- assert.match(opinion.lead, /사업 진전.*후보/);
- assert.match(opinion.explanation, /주당 매출이 줄어/);
+ assert.match(opinion.lead, /주식 한 주에 해당하는 매출이 줄었습니다/);
+ assert.match(opinion.explanation, /사업에 좋은 변화도 확인/);
  assert.equal(opinion.usesAiEvidence, true);
  assert.deepEqual(row, before);
- assert.match(opinionFor(row, {}, analyzed).lead, /투자 매력을 판단하기 어렵습니다/);
- assert.match(opinionFor(row, {growth: 'YoY +21% | 3Y CAGR +15%', per_share_growth: '매출 3Y CAGR +13% | 매출총이익 3Y CAGR -2%'}).explanation, /주당 매출총이익이 줄어/);
+ assert.match(opinionFor(row, {}, analyzed).lead, /판단할 자료가 부족합니다/);
+ assert.match(opinionFor(row, {growth: 'YoY +21% | 3Y CAGR +15%', per_share_growth: '매출 3Y CAGR +13% | 매출총이익 3Y CAGR -2%'}).explanation, /매출총이익은 줄었습니다/);
  assert.equal(opinionFor(row, drivers, event.published_at).usesAiEvidence, false);
  row.qualitative.claim_evidence_complete = false;
  assert.equal(opinionFor(row, drivers).usesAiEvidence, false);
@@ -36,24 +36,24 @@ test('TENX opinion balances confirmed business progress with weakening per-share
 test('MLG gives price a role and defers a priority opinion when a reviewed business risk remains', () => {
  const drivers = {growth_outlook: '매출 +25.0% | EPS +38.0%', valuation: '12개월 FW PE 14.0x vs 섹터 21.0x'};
  const row = {symbol: 'TEST', strategy: 'MLG', score: 63, recommendation_rank: 1};
- assert.match(opinionFor(row, drivers).lead, /우선 살펴볼/);
- assert.match(opinionFor(row, {...drivers, valuation: '12개월 FW PE 28.0x vs 섹터 21.0x'}).explanation, /높은 이익배수/);
+ assert.match(opinionFor(row, drivers).lead, /밸류에이션도 매력적/);
+ assert.match(opinionFor(row, {...drivers, valuation: '12개월 FW PE 28.0x vs 섹터 21.0x'}).lead, /가격이 부담스럽습니다/);
  row.qualitative = {
   status: 'cached', legacy_a: 0, adopted_a: 0, legacy_e: .65, adopted_e: .15, score_delta: -3,
   data_as_of: cutoff, analyzed_at: analyzed,
   events: [{...event, scoring_basis: 'business_event', mlg_state: 'watch'}],
  };
  const opinion = opinionFor(row, drivers);
- assert.match(opinion.lead, /사업 위험.*먼저/);
- assert.match(opinion.explanation, /낮은 이익배수/);
+ assert.match(opinion.lead, /사업 문제가 풀릴 때까지 보류/);
+ assert.match(opinion.explanation, /가격 매력과 이익 전망/);
  assert.equal(opinion.usesAiEvidence, true);
  row.qualitative.model = 'not_used';
- assert.match(opinionFor(row, drivers).lead, /우선 살펴볼/);
+ assert.match(opinionFor(row, drivers).lead, /밸류에이션도 매력적/);
  row.qualitative = {
   ...row.qualitative, model: 'TEST_ONLY', legacy_e: .65, adopted_e: .65, score_delta: 0,
   events: [{...event, scoring_basis: 'analyst_view', scoring_excluded: true, scoring_exclusion_reason: 'analyst_view_excluded', q: 0, mlg_state: 'neutral', model_mlg_state: 'severe'}],
  };
- assert.match(opinionFor(row, drivers).lead, /우선 살펴볼/);
+ assert.match(opinionFor(row, drivers).lead, /밸류에이션도 매력적/);
  assert.equal(opinionFor(row, drivers).usesAiEvidence, false);
 });
 test('absent enrichment preserves current UI; disabled and failure are not normal zero',()=>{

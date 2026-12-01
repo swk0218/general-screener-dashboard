@@ -1202,7 +1202,7 @@ function OverviewView({ payload, index, radar, radarStatus, radarNews, briefing,
 
       {briefing ?? <RunBriefing report={payload.run_briefing} onOpenDetail={onOpenDetail} onRadar={onRadar} />}
       <RadarSummary delivery={radar} status={radarStatus} onOpen={onRadar} />
-      <RadarNews value={radarNews} compact />
+      <RadarNews value={radarNews} />
       <OverviewBriefing runs={latestRuns} onOpenDetail={onOpenDetail} />
       <section className="overview-screening" aria-labelledby="screening-changes-title">
       <h2 id="screening-changes-title">스크리닝 변화</h2>

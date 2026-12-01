@@ -1,6 +1,6 @@
 const noDetail = {
-  lead: '보관된 자료만으로는 투자 매력을 판단하기 어렵습니다.',
-  next: '최근 실적과 가격을 함께 확인한 뒤 다시 볼 종목입니다.',
+  lead: '판단할 자료가 부족합니다.',
+  next: '최근 실적과 가격을 확인해야 합니다.',
 };
 
 function storedNumber(match) {
@@ -17,19 +17,18 @@ function archivedTenxView(read) {
   const trend = storedNumber((jointGrowth || growth)
     .match(/(?:중앙값|\d+Y CAGR) ([-+−]?\d+(?:\.\d+)?)%/)?.[1]);
   if (latest === null || trend === null) return noDetail;
-  const support = jointGrowth ? '매출과 매출총이익의 성장' : '매출 성장';
   if (latest <= 0 || trend <= 0) return {
-    lead: '성장이 다시 이어지는지 먼저 볼 종목입니다.',
-    next: `선정 당시 ${support}이 꾸준하지 않아 다음 실적에서 개선이 확인돼야 합니다.`,
+    lead: '성장세가 고르지 않습니다.',
+    next: '다음 실적에서 매출이 다시 늘었는지 보세요.',
   };
   const shareGrowth = storedNumber(read('per_share_growth')
     .match(/^(?:.*매출총이익 \d+Y CAGR )?([-+−]?\d+(?:\.\d+)?)%$/)?.[1]);
   return {
-    lead: '성장이 주주 실적에 이어지는지 살펴볼 후보입니다.',
-    support,
+    lead: '회사는 꾸준히 커졌습니다.',
+    support: '회사 성장',
     next: shareGrowth < 0
-      ? '사업은 커졌지만 주당 매출총이익이 줄어, 주당 성장이 회복되는지가 관건입니다.'
-      : `선정 당시 ${support}이 이어졌고, 그 효과가 주당 이익과 현금으로도 나타나는지 확인할 만합니다.`,
+      ? '주식 한 주에 해당하는 매출총이익은 줄었습니다.'
+      : '다음엔 주식 한 주에 해당하는 이익도 늘었는지 보세요.',
   };
 }
 
@@ -40,21 +39,24 @@ function tenxView(detail, read) {
   const grossProfit = storedNumber(growth.match(/GP CAGR ([-+−]?[\d,.]+)%/)?.[1]);
   if (sales === null || grossProfit === null) return archivedTenxView(read);
   if (sales <= 0 || grossProfit <= 0) return {
-    lead: '성장이 회복되는지 먼저 볼 종목입니다.',
-    next: '매출과 매출총이익이 함께 개선될 때 성장 후보로 다시 볼 만합니다.',
+    lead: '꾸준히 크는 기업으로 보기엔 이릅니다.',
+    next: '매출과 판매에서 남긴 이익이 함께 늘 때 다시 볼 만합니다.',
   };
 
   const growthSupport = {
-    lead: '성장 후보로 눈여겨볼 만합니다.',
-    support: '매출과 매출총이익의 성장',
+    lead: grossProfit > sales ? '판매에서 남긴 이익이 매출보다 더 빠르게 늘었습니다.'
+      : '매출과 판매에서 남긴 이익이 함께 늘었습니다.',
+    support: '회사 성장',
   };
   const perShare = read('per_share_growth');
   const shareSales = storedNumber(perShare.match(/주당 매출 ([-+−]?[\d,.]+)%/)?.[1]);
   const shareGrossProfit = storedNumber(perShare.match(/주당 GP ([-+−]?[\d,.]+)%/)?.[1]);
   if (shareGrossProfit < 0 || shareSales < 0) return {
     ...growthSupport,
-    lead: '주당 성장의 회복을 기다려 볼 종목입니다.',
-    next: `사업은 커졌지만 ${shareGrossProfit < 0 ? '주당 매출총이익' : '주당 매출'}이 줄어, 성장의 효과가 주당 실적에도 나타나는지 확인해야 합니다.`,
+    lead: shareGrossProfit < 0
+      ? '주식 한 주에 해당하는 매출총이익이 줄었습니다.'
+      : '주식 한 주에 해당하는 매출이 줄었습니다.',
+    next: '회사 전체 성장만 보고 판단하기엔 이릅니다.',
   };
 
   const dimensions = detail.scoreBreakdown?.dimensions || [];
@@ -63,15 +65,15 @@ function tenxView(detail, read) {
   const priceDriver = read('price_exposure');
   if (priceDriver.includes('가격입력 결측 사전값 적용')) return {
     ...growthSupport,
-    next: '사업이 커지고 있어 관심을 둘 만하며, 성장에 걸맞은 가격인지는 자료가 더 필요합니다.',
+    next: '가격도 매력적인지는 자료가 더 필요합니다.',
   };
   if (priceDriver && Number.isFinite(growthScore) && Number.isFinite(valueScore) && growthScore > valueScore) return {
     ...growthSupport,
-    next: '매출과 매출총이익이 함께 커졌고, 이익 개선이 평가 당시 가격을 뒷받침하는지가 관건입니다.',
+    next: '주가가 매력적인지는 앞으로 얼마나 더 벌 수 있느냐에 달려 있습니다.',
   };
   return {
     ...growthSupport,
-    next: '사업 규모가 커지는 만큼 주당 이익과 현금 창출도 개선되는지 볼 필요가 있습니다.',
+    next: '다음엔 실제로 남는 현금도 늘었는지 보세요.',
   };
 }
 
@@ -81,29 +83,28 @@ function mlgView(read) {
   const eps = storedNumber(outlook.match(/EPS ([-+−]?[\d,.]+)%/)?.[1]);
   if (sales === null && eps === null) return noDetail;
   if ((sales !== null && sales <= 0) || (eps !== null && eps <= 0)) return {
-    lead: '다음 실적을 확인한 뒤 다시 볼 후보입니다.',
-    next: '매출과 이익이 함께 늘어날 전망이 아직 뚜렷하지 않아 성장 추정치의 개선이 필요합니다.',
+    lead: eps !== null && eps <= 0 ? '이익이 늘 전망이 약합니다.' : '매출이 늘 전망이 약합니다.',
+    next: '성장을 기대하고 서두르기엔 이릅니다.',
   };
 
-  const support = eps !== null ? '이익 성장 전망' : '매출 성장 전망';
+  const support = eps !== null ? '이익 전망' : '매출 전망';
   const price = read('valuation').match(/12개월 FW PE ([\d,.]+)x vs 섹터 ([\d,.]+)x/);
   const multiple = storedNumber(price?.[1]);
   const sector = storedNumber(price?.[2]);
   if (eps > 0 && multiple > 0 && sector > 0 && multiple < sector) return {
-    lead: '우선 살펴볼 만한 후보입니다.',
-    support: '이익 성장 전망과 업종 대비 낮은 이익배수',
-    priority: true,
-    next: '이익 성장 전망에 비해 업종 대비 가격 부담이 낮아, 다음 실적에서 이익 개선이 이어지는지가 관건입니다.',
+    lead: '이익이 늘 전망이고, 밸류에이션도 매력적입니다.',
+    support: '가격 매력과 이익 전망',
+    next: '예상 이익을 기준으로 보면 같은 업종보다 주가가 낮습니다.',
   };
   if (multiple > 0 && sector > 0 && multiple > sector) return {
-    lead: '실적을 확인한 뒤 검토할 후보입니다.',
+    lead: '가격이 부담스럽습니다.',
     support,
-    next: `${support}은 긍정적이지만 업종보다 높은 이익배수를 뒷받침하려면 실제 이익이 따라와야 합니다.`,
+    next: '예상 이익을 기준으로 같은 업종보다 비쌉니다. 실적이 기대에 못 미치면 부담은 더 커집니다.',
   };
   return {
-    lead: '성장 전망을 지켜볼 만한 후보입니다.',
+    lead: eps !== null ? '이익이 늘 전망입니다.' : '매출이 늘 전망입니다.',
     support,
-    next: `${support}이 실제 이익과 현금으로 이어지는지 확인이 필요합니다.`,
+    next: '이 성장에 비해 가격도 좋은지는 더 살펴볼 만합니다.',
   };
 }
 
@@ -124,18 +125,18 @@ export function stockOpinion({ recommendation, detail, briefing, asOf }) {
   const retainedRisk = recommendation.strategy === 'MLG' && briefing?.legacyCopy
     && Number.isFinite(runTime) && (!briefing.dataAsOf || withinRun);
   if (hasRisk || retainedRisk) return {
-    lead: `${hasRisk ? '확인된 사업 위험' : '이전에 관찰한 사업 위험'}의 해소 여부를 먼저 볼 종목입니다.`,
-    explanation: core.support ? `위험이 줄어들면 ${core.support}에 주목할 만합니다.` : core.lead,
+    lead: hasRisk ? '사업 문제가 풀릴 때까지 보류입니다.' : '전에 드러난 문제가 풀렸는지 먼저 보세요.',
+    explanation: core.support ? `문제가 풀리면 ${core.support}부터 다시 볼 만합니다.` : core.lead,
     usesAiEvidence: hasRisk,
   };
   const positiveEvent = events.some(event => event.assessment.tone === 'positive'
     && event.assessment.note !== '새 경제 변화 없음');
   const confirmedSupply = eligible && briefing.aiEvidence && recommendation.qualitative.ai_supply === 'eligible';
   if (core !== noDetail && !briefing?.claimCopy && (positiveEvent || confirmedSupply)) {
-    const businessFact = positiveEvent ? '확인된 사업 진전' : '확인된 AI 공급 사업';
+    const businessFact = positiveEvent ? '사업에 좋은 변화도 확인됐습니다.' : '외부 고객에게 AI를 공급하는 사업도 확인됐습니다.';
     return {
-      lead: core.support ? `${businessFact}까지 더해져 ${core.priority ? '우선 살펴볼 만한' : '눈여겨볼 만한'} 후보입니다.` : core.lead,
-      explanation: core.support ? core.next : `${businessFact}이 실제 실적 회복으로 이어지는지 확인할 때입니다.`,
+      lead: core.lead,
+      explanation: `${core.next} ${businessFact}`,
       usesAiEvidence: true,
     };
   }

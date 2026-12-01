@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { kstDateKey, SectionDisclosure, SectionFooter, UpdateBadge } from '../../components/SectionElements.jsx';
 import { stockBriefing, radarBriefing } from './briefing-model.js';
 import { AIBadge } from './AIBadge.jsx';
-import {NewsImpact} from './NewsImpact.jsx';
+import {NewsImpactBadge} from './NewsImpact.jsx';
 import {NewsCoverage,NewsEvidenceSummary,NewsSourceEvidence,newsEmptyCopy} from './NewsEvidence.jsx';
 import './briefing.css';
 const time = value => value ? new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})+' KST' : '미확인';
 const number = value => typeof value==='number'?value.toLocaleString('ko-KR',{maximumFractionDigits:2}):value;
 function Clock({label,value}) { return <span>{label} <time dateTime={value||undefined}>{time(value)}</time></span>; }
-function Evidence({item}) {
-  return <SectionDisclosure className="briefing-evidence" title="근거·출처"><div className="briefing-clocks">{item.publicationTimeUnverified?<span>보도 표기 {item.publishedAt} · 원문 시각 미확인</span>:item.publicationTimeUnknown?<span>발표 {item.publishedAt} · 시간대 미확인</span>:<Clock label="발표" value={item.publishedAt}/>} {item.observedAt?<Clock label="수집 확인" value={item.observedAt}/>:null}</div>
+function Evidence({item, children}) {
+  return <SectionDisclosure className="briefing-evidence" title="근거·출처">{children}<div className="briefing-clocks">{item.publicationTimeUnverified?<span>보도 표기 {item.publishedAt} · 원문 시각 미확인</span>:item.publicationTimeUnknown?<span>발표 {item.publishedAt} · 시간대 미확인</span>:<Clock label="발표" value={item.publishedAt}/>} {item.observedAt?<Clock label="수집 확인" value={item.observedAt}/>:null}</div>
     <ul>{item.sources.map((source,index)=><li key={`${source.url}-${index}`}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a>{Object.hasOwn(source,'sourceVerification')&&<NewsSourceEvidence source={source}/>} {source.quote?<p>{source.quote}</p>:null}</li>)}</ul></SectionDisclosure>;
 }
 function StockEvent({item}) {
@@ -70,7 +70,37 @@ export function StockBriefing({ recommendation, value = stockBriefing(recommenda
   </section>;
 }
 
-export function RadarNews({value,compact=false,analysisLabel='분석'}) {
+function NewsTiming({ news }) {
+  return <>
+    <NewsCoverage news={news} />
+    <div className="briefing-clocks">
+      {news.dataAsOf && <Clock label="자료 기준" value={news.cacheDataAsOf || news.dataAsOf} />}
+      {news.analyzedAt && <Clock label="분석" value={news.analyzedAt} />}
+    </div>
+  </>;
+}
+
+function MarketNewsRow({ item, news }) {
+  const { impact, watchPoint } = item.presentation;
+  const interpreted = impact.direction !== 'unassessed';
+  const title = <><span className="radar-news-title">{item.headline}</span><NewsImpactBadge impact={impact} /></>;
+  return <article className="radar-news-row">
+    <SectionDisclosure title={title}>
+      <div className="radar-news-detail">
+        <p>{item.why}</p>
+        {interpreted && <p><strong>다음에 볼 것</strong> {watchPoint}</p>}
+        <Evidence item={item}>
+          {item.summary !== item.why && <p>{item.summary}</p>}
+          {impact.scope && <p>{impact.scope} · {impact.condition}</p>}
+          <NewsEvidenceSummary item={item} />
+          <NewsTiming news={news} />
+        </Evidence>
+      </div>
+    </SectionDisclosure>
+  </article>;
+}
+
+export function RadarNews({value}) {
   const [now,setNow]=useState(()=>Date.now());
   useEffect(()=>{const refresh=()=>setNow(Date.now());const timer=setInterval(refresh,60000);window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);};},[]);
   const news=radarBriefing(value,now);
@@ -78,36 +108,21 @@ export function RadarNews({value,compact=false,analysisLabel='분석'}) {
   const hasNews = news.events.length > 0;
   const aiAvailable = news.status !== 'stale' && (hasNews || news.emptyResultVerified);
   const basis = kstDateKey(news.cacheDataAsOf || news.dataAsOf);
-  const status = news.status === 'stale' ? '이전 자료'
-    : news.status === 'unavailable' || news.status === 'invalid' ? '자료 미확인'
-    : news.searchComplete === false || news.otherCandidatesUnverified ? '일부 자료 확인' : null;
+  const stale = news.status === 'stale';
   return <section className="qualitative-briefing radar-news" data-status={news.status} aria-label="시장 주요 뉴스">
     <header className="radar-news-heading">
       <div className="ai-section-heading"><h2>시장 주요 뉴스</h2><AIBadge available={aiAvailable} /></div>
-      {(status || basis) && <div className="briefing-header-meta">
-        {status && <small>{status}</small>}
-        {basis && <UpdateBadge date={basis} suffix="기준" />}
+      {(stale || basis) && <div className="briefing-header-meta">
+        {stale && <small>이전 자료</small>}
+        {basis && <UpdateBadge date={basis} />}
       </div>}
     </header>
-    {hasNews ? news.events.map(item => <article key={item.id}>
-      <h4>{item.headline}</h4>
-      <NewsImpact presentation={item.presentation} />
-      <NewsEvidenceSummary item={item} />
-      {!compact && <>
-        <SectionDisclosure className="briefing-evidence" title="보도 내용·시장 해석">
-          <p><strong>보도 내용</strong> {item.summary}</p>
-          {item.why !== item.summary && <p><strong>시장 해석</strong> {item.why}</p>}
-        </SectionDisclosure>
-        <Evidence item={item} />
+    {hasNews ? news.events.map(item => <MarketNewsRow key={item.id} item={item} news={news} />)
+      : <>
+        <p role="status">{newsEmptyCopy(news)}</p>
+        {(news.dataAsOf || news.analyzedAt || news.coverageCopy) &&
+          <SectionDisclosure className="briefing-evidence" title="자료 범위와 시점"><NewsTiming news={news} /></SectionDisclosure>}
       </>}
-    </article>) : <p role="status">{newsEmptyCopy(news)}</p>}
-    {(news.dataAsOf || news.analyzedAt || news.coverageCopy) && <SectionDisclosure className="briefing-evidence" title="자료 범위와 시점">
-      <NewsCoverage news={news} />
-      <div className="briefing-clocks">
-        {news.dataAsOf && <Clock label="자료 기준" value={news.cacheDataAsOf || news.dataAsOf} />}
-        {news.analyzedAt && <Clock label={analysisLabel} value={news.analyzedAt} />}
-      </div>
-    </SectionDisclosure>}
   </section>;
 }
 export function OverviewBriefing({ runs, onOpenDetail }) {
