@@ -29,7 +29,7 @@ async function expectStockGrid(page) {
 }
 
 async function openStockEvidence(page, symbol) {
-  await expect(page.getByRole('region', {name: `${symbol} 종목 의견`})).toBeVisible();
+  await expect(page.getByRole('region', {name: `${symbol} 종목 브리핑`})).toBeVisible();
   const evidence = page.locator('.dossier-evidence');
   const disclosure = evidence.locator(':scope > summary');
   if (await evidence.getAttribute('open') === null) await disclosure.click();
@@ -47,9 +47,9 @@ test('briefing detail, disclosure, navigation and lock preserve scores',async({p
  await page.route('**/data/payload.enc.json*',r=>r.fulfill({json:payload}));
  for(const file of ['radar-observation.json','market-radar.enc.json','radar-seasonality.enc.json','radar-news.enc.json'])await page.route(`**/data/${file}*`,r=>r.fulfill({status:404}));
  await page.goto('/#/detail/TENX/qa-1/TEST');await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();
- const opinion=page.getByRole('region',{name:'TEST 종목 의견'});
- await expect(opinion.getByText('AI',{exact:true})).toHaveAttribute('data-available','false');
- await expect(opinion.getByText('AI',{exact:true})).toHaveAttribute('title','저장된 수치로 작성한 의견');
+ const opinion=page.getByRole('region',{name:'TEST 종목 브리핑'});
+ await expect(opinion.getByText('AI',{exact:true})).toHaveCount(0);
+ await expect(opinion).toContainText('이 선정 기록의 AI 브리핑은 아직 없습니다.');
  await expect(page.locator('.dossier-evidence .stock-briefing')).toBeHidden();
  await expectStockGrid(page);
  const panel=await openStockEvidence(page,'TEST');await expect(panel).toContainText('원점수 S');await expect(panel).toContainText('59');await expect(panel).toContainText('61');await expect(panel).toContainText('이번 순위는 원점수 기준');
@@ -77,7 +77,7 @@ test('briefing detail, disclosure, navigation and lock preserve scores',async({p
  if (page.viewportSize().width >= 1181) {
   await page.evaluate(() => { location.hash = '#/selection/TENX'; });
   const inspector = page.locator('.desktop-detail .detail-panel');
-  await expect(inspector.getByRole('region', {name: 'TEST 종목 의견'})).toBeVisible();
+  await expect(inspector.getByRole('region', {name: 'TEST 종목 브리핑'})).toBeVisible();
   const starts = await inspector.evaluate(node => [
    '.detail-heading h2', '.stock-opinion h3', '.stock-opinion p', '.detail-summary h3',
   ].map(selector => node.querySelector(selector).getBoundingClientRect().left));
@@ -209,7 +209,7 @@ test('missing inputs, service errors and expired reports keep the screener usabl
   ];
   for (const [reason, at, headline] of states) {
     const card = await openDailyBriefing(page, dailyPayload(at, reason));
-    await expect(card.getByText('AI', { exact: true })).toHaveAttribute('data-available', 'false');
+    await expect(card.getByText('AI', { exact: true })).toHaveCount(0);
     await expect(card.getByRole('heading', { name: headline })).toBeVisible();
     await expect(card).not.toContainText(/예산|타임아웃|발행|TEST를 먼저/);
     await expect(card.getByText('판단 근거', { exact: true })).toHaveCount(0);
@@ -334,13 +334,21 @@ test('MLG AI-only evidence is visible without inventing a news event',async({pag
   timing: {rsi14: null, heat: 'unknown', warning: null, price_as_of: null},
   score_breakdown: {score_name: 'production_score', total: 63, aggregation: 'strategy_native_non_additive', dimensions: []},
  };
+ data.stock_briefings = [{
+  schema_version: 'general_screener_stock_briefing_v1', strategy: 'MLG', run_id: 'qa-ai',
+  source_at: '2026-11-07T10:01:00Z', generated_at: '2026-11-07T10:03:00Z',
+  model: 'gpt-6-luna', source_sha256: 'a'.repeat(64), request_hash: 'b'.repeat(64),
+  entries: [{symbol: 'TESTAI', lead: '이익 성장과 가격의 조합이 강점입니다.',
+    explanation: '예상 이익으로 보면 업종보다 낮은 가격이 선정에 힘을 보탰습니다.',
+    evidence_ids: ['growth_outlook','valuation']}],
+ }];
  const encrypted=await encryptEnvelope(data,password);
  await page.route('**/data/payload.enc.json*',r=>r.fulfill({json:encrypted}));
  for(const file of ['radar-observation.json','market-radar.enc.json','radar-seasonality.enc.json','radar-news.enc.json'])await page.route(`**/data/${file}*`,r=>r.fulfill({status:404}));
  await page.goto('/#/detail/MLG/qa-ai/TESTAI');await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();
- const opinion=page.getByRole('region',{name:'TESTAI 종목 의견'});
- await expect(opinion.locator('strong')).toHaveText('이익이 늘 전망이고, 밸류에이션도 매력적입니다.');
- await expect(opinion).toContainText('외부 고객에게 AI를 공급하는 사업도 확인됐습니다.');
+ const opinion=page.getByRole('region',{name:'TESTAI 종목 브리핑'});
+ await expect(opinion.locator('strong')).toHaveText(data.stock_briefings[0].entries[0].lead);
+ await expect(opinion).toContainText(data.stock_briefings[0].entries[0].explanation);
  await expect(opinion.getByText('AI',{exact:true})).toHaveAttribute('data-available','true');
  await expectStockGrid(page);
  const panel=await openStockEvidence(page,'TESTAI');

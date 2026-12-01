@@ -21,7 +21,7 @@ export function BriefingCard({ headline, summary, reconsider, date, actions, chi
   const basis = kstDateKey(date);
   return <section className="daily-briefing" aria-labelledby="daily-briefing-title">
     <header>
-      <div className="ai-section-heading"><h2 id="daily-briefing-title">오늘의 브리핑</h2><AIBadge available={aiAvailable} /></div>
+      <div className="ai-section-heading"><h2 id="daily-briefing-title">오늘의 브리핑</h2>{aiAvailable && <AIBadge available />}</div>
       {basis && <UpdateBadge date={basis} />}
     </header>
     <div className="daily-briefing-body">

@@ -404,6 +404,7 @@ export function createDashboardIndex(payload = {}) {
   const runByKey = new Map();
   const recommendationsByRun = new Map();
   const recommendationByRunSymbol = new Map();
+  const stockBriefingByRunSymbol = new Map();
   const runChangesByKey = new Map();
   const symbolTimelineByStrategySymbol = new Map();
   const historySearchTextByRun = new Map();
@@ -426,6 +427,12 @@ export function createDashboardIndex(payload = {}) {
       recommendation,
     );
   });
+
+  for (const report of payload.stock_briefings || []) {
+    for (const entry of report.entries) {
+      stockBriefingByRunSymbol.set(recommendationIndexKey(report.strategy, report.run_id, entry.symbol), entry);
+    }
+  }
 
   runsByStrategy.forEach((strategyRuns, strategy) => {
     const frozenRuns = Object.freeze([...strategyRuns]);
@@ -561,6 +568,7 @@ export function createDashboardIndex(payload = {}) {
     runByKey,
     recommendationsByRun,
     recommendationByRunSymbol,
+    stockBriefingByRunSymbol,
     runChangesByKey,
     symbolTimelineByStrategySymbol,
     historySearchTextByRun,
@@ -573,6 +581,10 @@ export function getIndexedRunRecommendations(index, strategy, runId) {
 
 export function getIndexedRecommendation(index, strategy, runId, symbol) {
   return index?.recommendationByRunSymbol?.get(recommendationIndexKey(strategy, runId, symbol)) || null;
+}
+
+export function getIndexedStockBriefing(index, strategy, runId, symbol) {
+  return index.stockBriefingByRunSymbol.get(recommendationIndexKey(strategy, runId, symbol)) || null;
 }
 
 export function getIndexedRunChanges(index, strategy, runId) {

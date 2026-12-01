@@ -1,64 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {stockBriefing,radarBriefing,safeSourceUrl} from '../src/features/qualitative/briefing-model.js';
-import {stockOpinion} from '../src/features/qualitative/stock-opinion.js';
-import {getRecommendationDetail} from '../src/data/dashboard-model.js';
 const cutoff='2026-11-07T10:00:00Z', analyzed='2026-11-07T10:01:00Z';
 const event={id:'contract-1',symbol:'TEST',published_at:'2026-11-06T10:00:00Z',source_url:'https://example.com/filing',quote:'TEST_ONLY contract confirmation',reason:'TEST_ONLY limited contract confirmed'};
 const tenx=()=>({symbol:'TEST',strategy:'TENX',quantitative_score:59,qualitative_adjustment:2,adjusted_score:61,ranking_basis:'quantitative_score',qualitative:{status:'evaluated',q:2,event:structuredClone(event),data_as_of:cutoff,analyzed_at:analyzed}});
 const radar=()=>({schema_version:'radar_news_v1',policy_version:'gs-gpt-02-radar-v1',affects_beta:false,status:'ready',run_id:'TEST_ONLY',cutoff_at:cutoff,analyzed_at:analyzed,events:[{event_id:'policy-1',headline:'TEST_ONLY policy decision',summary:'Decision announced',why_it_matters:'Changes rates',published_at:event.published_at,sources:[{url:event.source_url,publisher:'TEST_ONLY official',excerpt:'TEST_ONLY',published_at:event.published_at}]}]});
 
-function opinionFor(recommendation, drivers, asOf = analyzed) {
- const detail = getRecommendationDetail({...recommendation, detail: {
-  contract_version: 'recommendation_detail_v1', status: 'complete', thesis: {},
-  drivers: Object.entries(drivers).map(([code, value]) => ({code, value})),
- }});
- return stockOpinion({recommendation, detail, briefing: stockBriefing(recommendation), asOf});
-}
-
-test('TENX opinion balances confirmed business progress with weakening per-share sales', () => {
- const row = tenx();
- Object.assign(row.qualitative.event, {q: 2, scoring_basis: 'business_event'});
- const drivers = {growth: '연간 CAGR +95.0%; GP CAGR +143.0%', per_share_growth: '주당 매출 -0.3%; 주당 GP +0.6%'};
- const before = structuredClone(row);
- const opinion = opinionFor(row, drivers);
- assert.match(opinion.lead, /판매에서 남긴 이익이 매출보다 더 빠르게 늘었습니다/);
- assert.match(opinion.explanation, /주식 한 주에 해당하는 매출은 줄었습니다/);
- assert.match(opinion.explanation, /사업에 좋은 변화도 확인/);
- assert.equal(opinion.usesAiEvidence, true);
- assert.deepEqual(row, before);
- assert.match(opinionFor(row, {}, analyzed).lead, /판단할 자료가 부족합니다/);
- assert.match(opinionFor(row, {growth: 'YoY +21% | 3Y CAGR +15%', per_share_growth: '매출 3Y CAGR +13% | 매출총이익 3Y CAGR -2%'}).explanation, /매출총이익은 줄었습니다/);
- assert.equal(opinionFor(row, drivers, event.published_at).usesAiEvidence, false);
- row.qualitative.claim_evidence_complete = false;
- assert.equal(opinionFor(row, drivers).usesAiEvidence, false);
-});
-
-test('MLG gives price a role and defers a priority opinion when a reviewed business risk remains', () => {
- const drivers = {growth_outlook: '매출 +25.0% | EPS +38.0%', valuation: '12개월 FW PE 14.0x vs 섹터 21.0x'};
- const row = {symbol: 'TEST', strategy: 'MLG', score: 63, recommendation_rank: 1};
- assert.match(opinionFor(row, drivers).lead, /밸류에이션도 매력적/);
- const highPrice = opinionFor(row, {...drivers, valuation: '12개월 FW PE 28.0x vs 섹터 21.0x'});
- assert.match(highPrice.lead, /매출과 이익이 함께 늘 전망/);
- assert.match(highPrice.explanation, /밸류에이션은 같은 업종보다 높은 편/);
- row.qualitative = {
-  status: 'cached', legacy_a: 0, adopted_a: 0, legacy_e: .65, adopted_e: .15, score_delta: -3,
-  data_as_of: cutoff, analyzed_at: analyzed,
-  events: [{...event, scoring_basis: 'business_event', mlg_state: 'watch'}],
- };
- const opinion = opinionFor(row, drivers);
- assert.match(opinion.lead, /사업 문제가 풀릴 때까지 보류/);
- assert.match(opinion.explanation, /가격 매력과 이익 전망/);
- assert.equal(opinion.usesAiEvidence, true);
- row.qualitative.model = 'not_used';
- assert.match(opinionFor(row, drivers).lead, /밸류에이션도 매력적/);
- row.qualitative = {
-  ...row.qualitative, model: 'TEST_ONLY', legacy_e: .65, adopted_e: .65, score_delta: 0,
-  events: [{...event, scoring_basis: 'analyst_view', scoring_excluded: true, scoring_exclusion_reason: 'analyst_view_excluded', q: 0, mlg_state: 'neutral', model_mlg_state: 'severe'}],
- };
- assert.match(opinionFor(row, drivers).lead, /밸류에이션도 매력적/);
- assert.equal(opinionFor(row, drivers).usesAiEvidence, false);
-});
 test('absent enrichment preserves current UI; disabled and failure are not normal zero',()=>{
  assert.equal(stockBriefing({}),null);assert.equal(radarBriefing(null),null);
  for(const status of ['disabled','fallback','unevaluated','unavailable','uncertain','stale'])assert.equal(stockBriefing({qualitative:{status}}).label.includes('완료'),false);

@@ -762,6 +762,50 @@ function validateRunBriefing(report, payload) {
   }
 }
 
+function validateStockBriefings(reports, payload) {
+  const path = "stock_briefings";
+  briefingArray(reports, 1, 2, path);
+  const strategies = new Set();
+  for (const report of reports) {
+    requireObject(report, path);
+    requireExactKeys(report, ["schema_version", "strategy", "run_id", "source_at",
+      "source_sha256", "generated_at", "model", "request_hash", "entries"], path);
+    if (report.schema_version !== "general_screener_stock_briefing_v1" || report.model !== "gpt-6-luna"
+      || !STRATEGIES.has(report.strategy) || strategies.has(report.strategy)) fail(path, "invalid cohort identity");
+    strategies.add(report.strategy);
+    requireText(report.run_id, path);
+    requireLowerHex(report.source_sha256, 64, path);
+    requireLowerHex(report.request_hash, 64, path);
+    const sourceAt = briefingTime(report.source_at, path);
+    const run = payload.runs.find(item => item.strategy === report.strategy && String(item.run_id) === report.run_id);
+    if (!run || sourceAt !== Date.parse(run.report_created_at)
+      || briefingTime(report.generated_at, path) < sourceAt) fail(path, "invalid selection or generation time");
+    const limit = report.strategy === "TENX" ? 5 : 10;
+    const symbols = new Set();
+    briefingArray(report.entries, 1, limit, path);
+    for (const entry of report.entries) {
+      requireObject(entry, path);
+      requireExactKeys(entry, ["symbol", "lead", "explanation", "evidence_ids"], path);
+      requireText(entry.symbol, path);
+      const pick = payload.recommendations.find(item => item.strategy === report.strategy
+        && String(item.run_id) === report.run_id && item.symbol === entry.symbol);
+      if (!pick || Number(pick.recommendation_rank) > limit || symbols.has(entry.symbol)) fail(path, "unbound stock");
+      symbols.add(entry.symbol);
+      briefingText(entry.lead, 80, path);
+      briefingText(entry.explanation, 120, path);
+      if (/[\r\n<>]|https?:\/\//i.test(entry.lead + entry.explanation)) fail(path, "invalid opinion text");
+      briefingArray(entry.evidence_ids, 1, 4, path);
+      const drivers = new Set(pick.detail?.drivers?.map(item => item.code));
+      if (new Set(entry.evidence_ids).size !== entry.evidence_ids.length
+        || !entry.evidence_ids.some(id => drivers.has(id))
+        || entry.evidence_ids.some(id => typeof id !== "string"
+          || (!drivers.has(id) && !/^(?:risk_[12]|event_[12]|ai_supply|saved_risk)$/.test(id)))) {
+        fail(path, "unbound citations");
+      }
+    }
+  }
+}
+
 export function assertDashboardPayload(payload, {omitInvalidBriefing = false} = {}) {
   requireObject(payload, "payload");
   if (payload.contract_version !== "general_screener_v2") {
@@ -1104,14 +1148,16 @@ export function assertDashboardPayload(payload, {omitInvalidBriefing = false} = 
     validatePerformanceBackcast(payload.performance_backcast, payload.benchmark);
   }
 
-  if ("run_briefing" in payload) {
+  let validated = payload;
+  for (const [key, validate] of [["run_briefing", validateRunBriefing], ["stock_briefings", validateStockBriefings]]) {
+    if (!Object.hasOwn(payload, key)) continue;
     try {
-      validateRunBriefing(payload.run_briefing, payload);
+      validate(payload[key], payload);
     } catch (error) {
       if (!omitInvalidBriefing) throw error;
-      const {run_briefing, ...legacyPayload} = payload;
-      return legacyPayload;
+      if (validated === payload) validated = {...payload};
+      delete validated[key];
     }
   }
-  return payload;
+  return validated;
 }

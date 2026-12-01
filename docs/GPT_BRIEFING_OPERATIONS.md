@@ -1,5 +1,13 @@
 # GPT briefing operations and rollback
 
+## 종목 브리핑과 오늘의 브리핑
+
+- **종목 브리핑**은 최신 공식 TENX 최대 5개, MLG 최대 10개의 선정 지표와 채택된 사업 근거를 모델에 전달합니다. 모델은 회사별 선정 이유와 판단을 약화시킬 유의점으로 답합니다. 응답은 선정 실행·종목·근거에 묶어 기존 암호화 결과에 붙입니다. 원본 점수와 순위는 엔진이 정합니다.
+- **오늘의 브리핑**은 두 전략의 공식 후보와 채택된 정성 근거, 최신 Radar, 검증된 뉴스와 조건부 해설, 확인된 과거 성과와 계절성을 함께 읽습니다. 판단에 결정적인 근거를 골라 오늘 할 행동 하나, 그 선택이 유리한 이유와 판단을 바꿀 조건을 씁니다. 최신 Radar나 유효한 후보가 없으면 오늘 판단을 보류합니다.
+- 각 기능은 기존 비공개 게시 흐름과 공유 월간 예산을 사용합니다. `GENERAL_SCREENER_AI_BRIEFING_ENABLED`와 `GENERAL_SCREENER_AI_STOCK_BRIEFING_ENABLED`는 따로 켤 수 있습니다. 실행 전 각각 `ledger/run-briefing-policy.json`, `ledger/stock-briefing-policy.json`의 만료·자료 전송 승인·할당 일치를 확인합니다. 기존 `OPENAI_API_KEY`와 게시 암호를 사용합니다.
+- 종목 브리핑은 변경된 후보 묶음을 한 번에 요청합니다. 선정 기록·근거·프롬프트가 같은 유효 결과는 다시 사용합니다. 다른 종목의 근거, 근거에 없는 숫자, 복제 문장이 들어온 응답은 게시 검증에서 제외됩니다. 화면 조회 시 API를 부르지 않습니다.
+- 운영 반영 전 게시자에 포함된 Dashboard 계약과 배포본의 계약 해시를 맞춥니다. 두 전략의 새 실행과 동일 자료 재게시를 검증하고, 실제 응답의 근거와 표현도 화면에서 확인합니다. 문제가 생기면 해당 기능 변수를 끄고 기존 암호화 결과를 화면에서 읽을 수 있는지 확인합니다.
+
 ## 2026-11-17 development review
 
 The development reader translates `provider_timeout` and `provider_http_error`

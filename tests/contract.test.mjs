@@ -46,6 +46,31 @@ test("accepts the dashboard v2 contract", () => {
   assert.equal(assertDashboardPayload(payload), payload);
 });
 
+test("a stock briefing binds to the original issuer and run without replacing the official result", () => {
+  const payload = validPayload();
+  payload.recommendations[0].detail = validDetail();
+  const report = {
+    schema_version: "general_screener_stock_briefing_v1", strategy: "MLG", run_id: "run-1",
+    source_at: payload.runs[0].report_created_at, generated_at: "2026-08-05T02:48:00Z",
+    model: "gpt-6-luna", source_sha256: "a".repeat(64), request_hash: "b".repeat(64),
+    entries: [{symbol: "TEST", lead: "선정에서 이익의 질이 강점입니다.",
+      explanation: "다음 실적에서도 이 강점이 이어지는지 봅니다.", evidence_ids: ["quality"]}],
+  };
+  assert.equal(assertDashboardPayload({...payload, stock_briefings: [report]}).stock_briefings[0], report);
+  for (const change of [
+    row => { row.run_id = "another-run"; },
+    row => { row.entries[0].symbol = "OTHER"; },
+    row => { row.entries[0].evidence_ids = ["growth"]; },
+    row => { row.generated_at = "2026-08-01T00:00:00Z"; },
+  ]) {
+    const corrupt = structuredClone(report);
+    change(corrupt);
+    const booked = {...payload, stock_briefings: [corrupt]};
+    assert.throws(() => assertDashboardPayload(booked), /stock_briefings/);
+    assert.deepEqual(assertDashboardPayload(booked, {omitInvalidBriefing: true}), payload);
+  }
+});
+
 test("accepts native TENX2 and immutable legacy TENX score names without conversion", () => {
   for (const name of ["tenx_score", "tenx_final_score"]) {
     const payload = validPayload();

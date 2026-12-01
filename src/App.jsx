@@ -3,7 +3,6 @@ import { loadRadarNewsDelivery } from "./features/qualitative/news-envelope.js";
 import { StockBriefing, RadarNews, OverviewBriefing } from "./features/qualitative/Briefing.jsx";
 import { StockOpinion } from "./features/qualitative/StockOpinion.jsx";
 import { stockBriefing } from "./features/qualitative/briefing-model.js";
-import { stockOpinion } from "./features/qualitative/stock-opinion.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -44,6 +43,7 @@ import {
   getPerformanceState,
   createDashboardIndex,
   getIndexedRecommendation,
+  getIndexedStockBriefing,
   getIndexedRunChanges,
   getIndexedRunRecommendations,
   getRecommendationDetail,
@@ -713,13 +713,12 @@ function SymbolTimelineTable({ timeline, limit = 10 }) {
   );
 }
 
-function DetailPanel({ recommendation, strategy, run, timeline, onClose, onOpenFull, compact = false, full = false }) {
+function DetailPanel({ recommendation, strategy, run, timeline, opinion, onClose, onOpenFull, compact = false, full = false }) {
   if (!recommendation) {
     return <aside className="detail-panel empty-detail">종목을 선택하면 상세 근거가 표시됩니다.</aside>;
   }
   const detail = getRecommendationDetail(recommendation);
   const briefing = stockBriefing(recommendation);
-  const opinion = stockOpinion({ recommendation, detail, briefing, asOf: run?.report_created_at });
   const nativeTenx = recommendation.strategy === "TENX" && detail.scoreBreakdown?.score_name === "tenx_score";
   const visibleDrivers = nativeTenx
     ? detail.drivers.map((item) => ({ ...item, basis: null, value: readableTenxText(item.value) }))
@@ -1008,6 +1007,7 @@ function SelectionView({ payload, index, strategy, query, setQuery, selectedRunI
       .map((item) => [item.symbol, item]),
   );
   const selectedTimeline = resolvedSelected ? getSymbolTimeline(index, strategy, resolvedSelected.symbol) : null;
+  const selectedOpinion = resolvedSelected ? getIndexedStockBriefing(index, strategy, currentRun.run_id, resolvedSelected.symbol) : null;
   const isHistorical = Boolean(currentRun && latestRun && String(currentRun.run_id) !== String(latestRun.run_id));
 
   useEffect(() => {
@@ -1120,6 +1120,7 @@ function SelectionView({ payload, index, strategy, query, setQuery, selectedRunI
             strategy={strategy}
             run={currentRun}
             timeline={selectedTimeline}
+            opinion={selectedOpinion}
             onOpenFull={() => resolvedSelected && onOpenDetail(currentRun.run_id, resolvedSelected.symbol)}
           />
         </div>
@@ -1152,6 +1153,7 @@ function SelectionView({ payload, index, strategy, query, setQuery, selectedRunI
                 strategy={strategy}
                 run={currentRun}
                 timeline={selectedTimeline}
+                opinion={selectedOpinion}
                 onClose={closeTabletDrawer}
                 onOpenFull={() => resolvedSelected && onOpenDetail(currentRun.run_id, resolvedSelected.symbol)}
                 compact
@@ -1617,6 +1619,7 @@ function FullDetailView({ payload, index, route, onBack }) {
         strategy={route.strategy}
         run={run}
         timeline={timeline}
+        opinion={getIndexedStockBriefing(index, route.strategy, route.runId, route.symbol)}
         full
       />
     </section>

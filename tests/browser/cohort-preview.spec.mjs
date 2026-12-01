@@ -28,7 +28,7 @@ test('full cohort opens the real screener directly and keeps producer S Q T and 
   await expect(page.getByRole('heading',{name:'현재 선정 종목',exact:true})).toBeVisible();
   await page.locator('button[aria-label^="TESTA,"][aria-label$="상세 보기"]:visible').first().click();
   await expect(page).toHaveURL(/#\/detail\/TENX\/TEST_ONLY-tenx\/TESTA$/);
-  await expect(page.getByRole('region',{name:'TESTA 종목 의견'})).toBeVisible();
+  await expect(page.getByRole('region',{name:'TESTA 종목 브리핑'})).toBeVisible();
   await expect(page.locator('.dossier-evidence .stock-briefing')).toBeHidden();
   await page.locator('.dossier-evidence > summary').click();
   const panel=page.getByRole('region',{name:'TESTA 정성 분석'});
