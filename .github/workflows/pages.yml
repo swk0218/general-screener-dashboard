@@ -45,7 +45,7 @@ jobs:
       - name: Verify and build
         timeout-minutes: 10
         env:
-          VITE_GPT_NEWS_ENABLED: ${{ vars.VITE_GPT_NEWS_ENABLED == 'true' && 'true' || 'false' }}
+          VITE_GPT_NEWS_ENABLED: ${{ (vars.VITE_GPT_NEWS_ENABLED == 'true' || vars.VITE_GPT_NEWS_ENABLED == '') && 'true' || 'false' }}
         run: npm run check
 
       - uses: actions/setup-python@v5
