@@ -62,6 +62,15 @@ test('briefing detail, disclosure, navigation and lock preserve scores',async({p
  await page.goBack();
  await expect(summary).toBeVisible();
  await page.goBack();await openStockEvidence(page,'TEST');
+ if (page.viewportSize().width >= 1181) {
+  await page.evaluate(() => { location.hash = '#/selection/TENX'; });
+  const inspector = page.locator('.desktop-detail .detail-panel');
+  await expect(inspector.getByRole('region', {name: 'TEST 종목 의견'})).toBeVisible();
+  const starts = await inspector.evaluate(node => [
+   '.detail-heading h2', '.stock-opinion h3', '.stock-opinion p', '.detail-summary h3',
+  ].map(selector => node.querySelector(selector).getBoundingClientRect().left));
+  expect(starts).toEqual(starts.map(() => starts[0]));
+ }
  await page.locator('button[aria-label="스크리너 잠금"]:visible').first().click();await expect(page.locator('input[type=password]')).toBeVisible();await expect(panel).toHaveCount(0);expect(errors).toEqual([]);
 });
 

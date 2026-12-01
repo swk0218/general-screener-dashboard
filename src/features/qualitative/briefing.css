@@ -42,9 +42,11 @@
 }
 
 .detail-panel > .stock-opinion {
-  padding: 16px 20px;
+  padding: 16px 25px;
   border-top: 1px solid var(--gs-divider);
 }
+
+.desktop-detail .detail-panel > .stock-opinion { padding-inline: 0; }
 
 .stock-opinion p {
   max-width: 68ch;
