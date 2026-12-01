@@ -53,10 +53,9 @@ function tenxView(detail, read) {
   const shareGrossProfit = storedNumber(perShare.match(/주당 GP ([-+−]?[\d,.]+)%/)?.[1]);
   if (shareGrossProfit < 0 || shareSales < 0) return {
     ...growthSupport,
-    lead: shareGrossProfit < 0
-      ? '주식 한 주에 해당하는 매출총이익이 줄었습니다.'
-      : '주식 한 주에 해당하는 매출이 줄었습니다.',
-    next: '회사 전체 성장만 보고 판단하기엔 이릅니다.',
+    next: shareGrossProfit < 0
+      ? '최근 주식 한 주에 해당하는 매출총이익은 줄었습니다.'
+      : '최근 주식 한 주에 해당하는 매출은 줄었습니다.',
   };
 
   const dimensions = detail.scoreBreakdown?.dimensions || [];
@@ -87,6 +86,8 @@ function mlgView(read) {
     next: '성장을 기대하고 서두르기엔 이릅니다.',
   };
 
+  const growthLead = eps === null ? '매출이 늘 전망입니다.'
+    : sales === null ? '이익이 늘 전망입니다.' : '매출과 이익이 함께 늘 전망입니다.';
   const support = eps !== null ? '이익 전망' : '매출 전망';
   const price = read('valuation').match(/12개월 FW PE ([\d,.]+)x vs 섹터 ([\d,.]+)x/);
   const multiple = storedNumber(price?.[1]);
@@ -97,12 +98,12 @@ function mlgView(read) {
     next: '예상 이익을 기준으로 보면 같은 업종보다 주가가 낮습니다.',
   };
   if (multiple > 0 && sector > 0 && multiple > sector) return {
-    lead: '가격이 부담스럽습니다.',
+    lead: growthLead,
     support,
-    next: '예상 이익을 기준으로 같은 업종보다 비쌉니다. 실적이 기대에 못 미치면 부담은 더 커집니다.',
+    next: '밸류에이션은 같은 업종보다 높은 편입니다.',
   };
   return {
-    lead: eps !== null ? '이익이 늘 전망입니다.' : '매출이 늘 전망입니다.',
+    lead: growthLead,
     support,
     next: '이 성장에 비해 가격도 좋은지는 더 살펴볼 만합니다.',
   };

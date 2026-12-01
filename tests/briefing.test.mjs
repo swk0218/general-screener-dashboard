@@ -22,7 +22,8 @@ test('TENX opinion balances confirmed business progress with weakening per-share
  const drivers = {growth: '연간 CAGR +95.0%; GP CAGR +143.0%', per_share_growth: '주당 매출 -0.3%; 주당 GP +0.6%'};
  const before = structuredClone(row);
  const opinion = opinionFor(row, drivers);
- assert.match(opinion.lead, /주식 한 주에 해당하는 매출이 줄었습니다/);
+ assert.match(opinion.lead, /판매에서 남긴 이익이 매출보다 더 빠르게 늘었습니다/);
+ assert.match(opinion.explanation, /주식 한 주에 해당하는 매출은 줄었습니다/);
  assert.match(opinion.explanation, /사업에 좋은 변화도 확인/);
  assert.equal(opinion.usesAiEvidence, true);
  assert.deepEqual(row, before);
@@ -37,7 +38,9 @@ test('MLG gives price a role and defers a priority opinion when a reviewed busin
  const drivers = {growth_outlook: '매출 +25.0% | EPS +38.0%', valuation: '12개월 FW PE 14.0x vs 섹터 21.0x'};
  const row = {symbol: 'TEST', strategy: 'MLG', score: 63, recommendation_rank: 1};
  assert.match(opinionFor(row, drivers).lead, /밸류에이션도 매력적/);
- assert.match(opinionFor(row, {...drivers, valuation: '12개월 FW PE 28.0x vs 섹터 21.0x'}).lead, /가격이 부담스럽습니다/);
+ const highPrice = opinionFor(row, {...drivers, valuation: '12개월 FW PE 28.0x vs 섹터 21.0x'});
+ assert.match(highPrice.lead, /매출과 이익이 함께 늘 전망/);
+ assert.match(highPrice.explanation, /밸류에이션은 같은 업종보다 높은 편/);
  row.qualitative = {
   status: 'cached', legacy_a: 0, adopted_a: 0, legacy_e: .65, adopted_e: .15, score_delta: -3,
   data_as_of: cutoff, analyzed_at: analyzed,

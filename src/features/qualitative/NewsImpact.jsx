@@ -2,7 +2,8 @@ const compactLabels = { positive: '긍정', negative: '부정', neutral: '중립
 
 export function NewsImpactBadge({ impact, compact = false }) {
   const direction = compact && !Object.hasOwn(compactLabels, impact.direction) ? 'neutral' : impact.direction;
-  return <span className={'event-badge news-impact is-' + direction}>
+  const className = compact ? 'news-impact' : 'event-badge news-impact is-' + direction;
+  return <span className={className} data-direction={direction}>
     {compact ? compactLabels[direction] : impact.label}
   </span>;
 }

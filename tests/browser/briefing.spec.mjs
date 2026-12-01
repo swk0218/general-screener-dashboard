@@ -291,7 +291,20 @@ test('authenticated market news has its own AI marker, impact and source disclos
   await expect(rows).toHaveCount(3);
   await expect(section.locator('.news-impact')).toHaveText(['중립', '부정', '긍정']);
   const first = rows.first();
-  await expect(first.locator('.news-impact')).toHaveClass(/is-neutral/);
+  const neutralBadge = first.locator('.news-impact');
+  await expect(neutralBadge).toHaveAttribute('data-direction', 'neutral');
+  const badgeSize = ['height', 'paddingInlineStart', 'borderRadius', 'fontFamily', 'fontSize'];
+  expect(await stylesOf(neutralBadge, badgeSize))
+    .toEqual(await stylesOf(section.locator('.ai-badge'), badgeSize));
+  const colors = await neutralBadge.evaluate(node => {
+    const sample = document.createElement('span');
+    sample.style.color = 'var(--gs-text)';
+    node.append(sample);
+    const pair = [getComputedStyle(node).color, getComputedStyle(sample).color];
+    sample.remove();
+    return pair;
+  });
+  expect(colors[0]).toBe(colors[1]);
   await expect(first.locator('.radar-news-detail')).toBeHidden();
   await expect(section.locator('[aria-label="출처 확인 수준"]:visible')).toHaveCount(0);
   await first.getByText('TEST_ONLY 금리 결정 발표', {exact:true}).click();
