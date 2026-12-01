@@ -138,6 +138,7 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   }));
   expect(starts).toEqual(starts.map(() => starts[0]));
   const evidence = card.getByText('판단 근거', { exact: true });
+  await page.mouse.move(0, 0);
   const radar = page.locator('.overview-radar');
   const chip = ['height', 'paddingInlineStart', 'borderRadius', 'fontFamily', 'fontSize', 'color', 'backgroundColor'];
   expect(await stylesOf(card.locator('.ai-badge'), chip)).toEqual(await stylesOf(card.locator('.update-badge'), chip));
@@ -152,11 +153,15 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   await expect(card.getByText('판단을 바꿀 때')).toBeVisible();
   await expect(card.getByRole('link', { name: '원문 보기' })).toHaveAttribute('href', 'https://example.com/filing');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await evidence.focus();
+  await page.keyboard.press('Enter');
+  await expect(card.getByText('공시에서 확인한 계약 근거')).toBeHidden();
   await card.getByRole('button', { name: 'TEST 종목 보기' }).click();
   await expect(page).toHaveURL(/#\/detail\/TENX\/qa-daily\/TEST$/);
   await expect(page.getByText('Test Company', { exact: true })).toBeVisible();
   await page.goBack();
-  await expect(card.getByText('공시에서 확인한 계약 근거')).toBeHidden();
+  await expect(page).toHaveURL(/#\/overview$/);
+  await expect(card.getByRole('heading', { name: 'TEST를 먼저 살펴보세요' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
