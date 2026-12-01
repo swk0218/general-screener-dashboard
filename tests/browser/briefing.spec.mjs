@@ -237,6 +237,7 @@ test('authenticated market news has its own AI marker, impact and source disclos
   await page.locator('button[type=submit]').click();
   const section = page.getByRole('region', { name: '시장 주요 뉴스' });
   await expect(section.getByText('AI', { exact: true })).toHaveAttribute('data-available', 'true');
+  await expect(page.locator('.radar-score-meta')).toHaveCount(1);
   await expect(page.locator('.radar-gauge .ai-badge')).toHaveCount(0);
   const heading = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight'];
   expect(await stylesOf(section.getByRole('heading', { name: '시장 주요 뉴스' }), heading))

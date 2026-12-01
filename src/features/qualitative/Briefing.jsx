@@ -83,7 +83,7 @@ export function RadarNews({value,compact=false,analysisLabel='분석'}) {
     : news.status === 'unavailable' || news.status === 'invalid' ? '자료 미확인'
     : news.searchComplete === false || news.otherCandidatesUnverified ? '일부 자료 확인' : null;
   return <section className="qualitative-briefing radar-news" data-status={news.status} aria-label="시장 주요 뉴스">
-    <header className="radar-score-meta">
+    <header className="radar-news-heading">
       <div className="ai-section-heading"><h2>시장 주요 뉴스</h2><AIBadge available={aiAvailable} /></div>
       {(status || basis) && <div className="briefing-header-meta">
         {status && <small>{status}</small>}
