@@ -796,10 +796,18 @@ function validateStockBriefings(reports, payload) {
       if (/[\r\n<>]|https?:\/\//i.test(entry.lead + entry.explanation)) fail(path, "invalid opinion text");
       briefingArray(entry.evidence_ids, 1, 4, path);
       const drivers = new Set(pick.detail?.drivers?.map(item => item.code));
+      const score = pick.detail?.score_breakdown;
+      const tenxAxes = report.strategy === "TENX" && score?.score_name === "tenx_score"
+        ? score.dimensions.filter(item => ["value_score", "cash_score"].includes(item.code)
+          && item.scale_min === 0 && item.scale_max === 1 && Number.isFinite(item.value)
+          && item.value >= 0 && item.value <= 1)
+          .map(item => item.code)
+        : [];
       if (new Set(entry.evidence_ids).size !== entry.evidence_ids.length
         || !entry.evidence_ids.some(id => drivers.has(id))
         || entry.evidence_ids.some(id => typeof id !== "string"
-          || (!drivers.has(id) && !/^(?:risk_[12]|event_[12]|ai_supply|saved_risk)$/.test(id)))) {
+          || (!drivers.has(id) && !tenxAxes.includes(id)
+            && !/^(?:risk_[12]|event_[12]|ai_supply|saved_risk)$/.test(id)))) {
         fail(path, "unbound citations");
       }
     }

@@ -71,6 +71,30 @@ test("a stock briefing binds to the original issuer and run without replacing th
   }
 });
 
+test("TENX stock briefing citations may bind to existing price and cash axes", () => {
+  const payload = validPayload();
+  payload.runs[0].strategy = "TENX";
+  const pick = payload.recommendations[0];
+  pick.strategy = "TENX";
+  pick.detail = validDetail();
+  pick.detail.risks = [];
+  Object.assign(pick.detail.score_breakdown, {
+    score_name: "tenx_score",
+    dimensions: [{code: "value_score", label: "가격 대비 사업기여", value: 0.4, scale_min: 0, scale_max: 1}],
+  });
+  payload.stock_briefings = [{
+    schema_version: "general_screener_stock_briefing_v1", strategy: "TENX", run_id: "run-1",
+    source_at: payload.runs[0].report_created_at, generated_at: "2026-08-05T02:48:00Z",
+    model: "gpt-6-luna", source_sha256: "a".repeat(64), request_hash: "b".repeat(64),
+    entries: [{symbol: "TEST", lead: "이익의 질이 선정에 힘을 보탰습니다.",
+      explanation: "앞으로의 실적이 가격을 뒷받침하는지 확인하세요.",
+      evidence_ids: ["quality", "value_score"]}],
+  }];
+  assert.equal(assertDashboardPayload(payload), payload);
+  pick.detail.score_breakdown.dimensions = [];
+  assert.throws(() => assertDashboardPayload(payload), /unbound citations/);
+});
+
 test("accepts native TENX2 and immutable legacy TENX score names without conversion", () => {
   for (const name of ["tenx_score", "tenx_final_score"]) {
     const payload = validPayload();

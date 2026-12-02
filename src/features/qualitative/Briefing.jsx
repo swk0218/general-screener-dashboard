@@ -80,6 +80,21 @@ function NewsTiming({ news }) {
   </>;
 }
 
+const POLITE_ENDS = {
+  있: '있습니다', 없: '없습니다', 않: '않습니다', 같: '같습니다', 높: '높습니다', 낮: '낮습니다',
+  크: '큽니다', 작: '작습니다', 좋: '좋습니다', 한: '합니다', 된: '됩니다', 이: '입니다',
+  난: '납니다', 든: '듭니다', 온: '옵니다', 본: '봅니다', 준: '줍니다', 받: '받습니다',
+  하: '합니다', 인: '입니다', 아니: '아닙니다',
+};
+
+function politeNewsCopy(value) {
+  return value.replace(/(아니|[가-힣])다(?=[.!?](?:\s|$)|$)/g, (whole, last) => {
+    // Past tense ending in ㅆ takes 습니다. Leave names and already-polite copy alone.
+    const finalConsonant = (last.charCodeAt(0) - 0xac00) % 28;
+    return POLITE_ENDS[last] || (finalConsonant === 20 ? last + '습니다' : whole);
+  });
+}
+
 function MarketNewsRow({ item, news }) {
   const { impact, watchPoint } = item.presentation;
   const interpreted = impact.direction !== 'unassessed';
@@ -87,11 +102,11 @@ function MarketNewsRow({ item, news }) {
   return <article className="radar-news-row">
     <SectionDisclosure title={title}>
       <div className="radar-news-detail">
-        {interpreted && watchPoint !== item.why && <p className="radar-news-next"><strong>다음에 볼 것</strong> {watchPoint}</p>}
-        {item.summary !== item.why && item.summary !== item.headline && <p>{item.summary}</p>}
-        <p>{item.why}</p>
+        {interpreted && watchPoint !== item.why && <p className="radar-news-next">{politeNewsCopy(watchPoint)}</p>}
+        {item.summary !== item.why && item.summary !== item.headline && <p>{politeNewsCopy(item.summary)}</p>}
+        <p>{politeNewsCopy(item.why)}</p>
         <Evidence item={item}>
-          {impact.scope && impact.condition !== item.why && <p>{impact.scope} · {impact.condition}</p>}
+          {impact.scope && impact.condition !== item.why && <p>{impact.scope} · {politeNewsCopy(impact.condition)}</p>}
           <NewsEvidenceSummary item={item} />
           <NewsTiming news={news} />
         </Evidence>
@@ -113,7 +128,7 @@ export function RadarNews({value}) {
   const hasNews = news.events.length > 0;
   const aiAvailable = news.status !== 'stale' && (hasNews || news.emptyResultVerified);
   const basis = kstDateKey(news.cacheDataAsOf || news.dataAsOf);
-  return <section className="qualitative-briefing radar-news" data-status={news.status} aria-label="시장 주요 뉴스">
+  return <section className="qualitative-briefing radar-news dashboard-panel" data-status={news.status} aria-label="시장 주요 뉴스">
     <header className="radar-news-heading">
       <div className="ai-section-heading"><h2>시장 주요 뉴스</h2><AIBadge available={aiAvailable} /></div>
       {basis && <div className="briefing-header-meta"><UpdateBadge date={basis} /></div>}
@@ -140,7 +155,7 @@ export function OverviewBriefing({ runs, onOpenDetail }) {
     }
   }
   if (!entries.length) return null;
-  return <section className="overview-briefing" aria-labelledby="overview-briefing-title">
+  return <section className="overview-briefing dashboard-panel" aria-labelledby="overview-briefing-title">
     <header><div className="ai-section-heading"><h2 id="overview-briefing-title">종목별 사업 소식</h2><AIBadge available /></div></header>
     <div className="mini-strategy-grid">
       {entries.map(({ pick, summary }) => <article key={pick.strategy}>

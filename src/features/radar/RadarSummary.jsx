@@ -28,7 +28,7 @@ export function RadarEventLabel({label,kind}) {
 export function RadarSummary({delivery=null,status=undefined,onOpen}) {
   const {data,headline,eventLabel,eventKind,displayScore,updateDate,sourceDate,displayUnavailable,basisDate,freshnessNote}=useRadarPresentation(delivery,status);
   const score=displayScore;
-  return <section className="overview-radar" aria-labelledby="overview-radar-title">
+  return <section className="overview-radar dashboard-panel" aria-labelledby="overview-radar-title">
     <header><h2 id="overview-radar-title">시장 전환 지수 (Beta)</h2><RadarUpdate date={updateDate} sourceDate={sourceDate} basisDate={basisDate} note={freshnessNote}/></header>
     <div className="overview-radar-body">
       <div className="overview-radar-reading">

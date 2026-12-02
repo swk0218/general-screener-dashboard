@@ -18,7 +18,6 @@ function compactDate(value) {
 
 export function ReturnComparisonChart({ points = [], strategy, benchmark = "QQQ", horizon }) {
   const titleId = useId();
-  const descriptionId = useId();
   const containerRef = useRef(null);
   const [width, setWidth] = useState(600);
   useEffect(() => {
@@ -59,9 +58,9 @@ export function ReturnComparisonChart({ points = [], strategy, benchmark = "QQQ"
   }
 
   return (
-    <figure ref={containerRef} className="return-chart" aria-labelledby={titleId} aria-describedby={descriptionId}>
+    <figure ref={containerRef} className="return-chart" aria-labelledby={titleId}>
       <figcaption>
-        <span id={titleId}>추천일별 {horizon} 수익률 비교</span>
+        <span id={titleId}>추천일별 {horizon} 보유 수익률</span>
       </figcaption>
       <div className="return-chart-legend" aria-hidden="true">
         <span><i className="is-strategy" />{strategy}</span>
@@ -72,7 +71,6 @@ export function ReturnComparisonChart({ points = [], strategy, benchmark = "QQQ"
         viewBox={`0 0 ${width} ${HEIGHT}`}
         role="img"
         aria-labelledby={titleId}
-        aria-describedby={descriptionId}
       >
         <g className="return-chart-grid">
           {chart.ticks.map((tick) => (
@@ -123,7 +121,6 @@ export function ReturnComparisonChart({ points = [], strategy, benchmark = "QQQ"
           );
         })}
       </svg>
-      <p id={descriptionId} className="return-chart-description">가로축은 추천일입니다. 각 점은 해당 추천의 {horizon.replace("D", "거래일")} 보유 수익률이며, 누적 수익률이 아닙니다.</p>
     </figure>
   );
 }

@@ -51,8 +51,8 @@ export function RadarView({radarNews=null,delivery=null,seasonality=null,status=
   return <section className="secondary-view radar-view">
     <h1 className="sr-only">시장 신호 (Beta)</h1>
     <RadarNews value={radarNews} />
-    <section className="radar-gauge" aria-labelledby="radar-composite-title">
-      <div className="radar-score-meta"><h2 id="radar-composite-title">시장 전환 지수 (Beta)</h2><RadarUpdate date={updateDate} sourceDate={sourceDate} basisDate={basisDate} note={freshnessNote}/></div>
+    <section className="radar-gauge dashboard-panel" aria-labelledby="radar-composite-title">
+      <header className="radar-score-meta"><h2 id="radar-composite-title">시장 전환 지수 (Beta)</h2><RadarUpdate date={updateDate} sourceDate={sourceDate} basisDate={basisDate} note={freshnessNote}/></header>
       <div className="radar-hero-content"><MarketGauge score={displayScore} level={displayUnavailable?'계산 불가':level==='CONFLICT'?'단일 점수 없음':level}/>
         <div className="radar-reading"><h3 className="market-insight"><RadarHeadline headline={headline} alert={!displayUnavailable&&Boolean(data?.events.bottom||data?.events.top)}/></h3>
           <dl className="radar-event-summary"><dd><RadarEventLabel label={eventLabel} kind={eventKind}/></dd></dl>
@@ -62,8 +62,8 @@ export function RadarView({radarNews=null,delivery=null,seasonality=null,status=
       {!displayUnavailable&&data?.gauge.mixed_strength===1&&!conflict&&<p className="radar-mixed">양방향 조건 강함</p>}
     </section>
 
-    <section className="radar-section" aria-labelledby="radar-conditions-title">
-      <div className="radar-section-heading"><h2 id="radar-conditions-title">저점·고점 경보</h2></div>
+    <section className="radar-section dashboard-panel" aria-labelledby="radar-conditions-title">
+      <header className="radar-section-heading"><h2 id="radar-conditions-title">저점·고점 경보</h2></header>
       <div className="radar-directions">{['bottom','top'].map(side=><DirectionSignal key={side} side={side} data={data} unavailable={displayUnavailable} retained={stale}/>)}</div>
       <Disclosure title={displayUnavailable?'기준일 결과':'신호 상세'}>
         {data&&<p>{data.session} · {number(data.gauge.score,0)} /100{data.events.bottom||data.events.top?` · ${data.events.bottom?'저점':''}${data.events.bottom&&data.events.top?'·':''}${data.events.top?'고점':''} 경보`:observation?' · 점수 전용':''}</p>}
@@ -75,8 +75,8 @@ export function RadarView({radarNews=null,delivery=null,seasonality=null,status=
       </Disclosure>
     </section>
 
-    <section className="radar-section" aria-labelledby="radar-model-title">
-      <div className="radar-section-heading"><h2 id="radar-model-title">구성 지표</h2></div>
+    <section className="radar-section dashboard-panel" aria-labelledby="radar-model-title">
+      <header className="radar-section-heading"><h2 id="radar-model-title">구성 지표</h2></header>
       <div className="radar-input-list">{cards.model.map(card=><GaugeCard key={card.key} card={card} model/>)}</div>
       <Disclosure title={displayUnavailable?'기준일 지표·출처':'지표 원값·출처'}>
         <InputProvenance cards={[...retainedCards.reference,...retainedCards.model]}/>
@@ -84,8 +84,8 @@ export function RadarView({radarNews=null,delivery=null,seasonality=null,status=
         <p>점수는 확률이 아닙니다. RSI와 VIX 원값은 보조 지표입니다.</p>
       </Disclosure>
     </section>
-    <section className="radar-section" aria-labelledby="radar-inputs-title">
-      <div className="radar-section-heading"><h2 id="radar-inputs-title">보조 지표</h2></div>
+    <section className="radar-section dashboard-panel" aria-labelledby="radar-inputs-title">
+      <header className="radar-section-heading"><h2 id="radar-inputs-title">보조 지표</h2></header>
       <div className="radar-reference-grid">{cards.reference.map(card=><GaugeCard key={card.key} card={card}/>)}</div>
       <SeasonalityCard data={seasonality}/>
     </section>

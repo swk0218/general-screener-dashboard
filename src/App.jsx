@@ -1209,8 +1209,8 @@ function OverviewView({ payload, index, radar, radarStatus, radarNews, briefing,
       <RadarNews value={radarNews} />
       <RadarSummary delivery={radar} status={radarStatus} onOpen={onRadar} />
       <OverviewBriefing runs={latestRuns} onOpenDetail={onOpenDetail} />
-      <section className="overview-screening" aria-labelledby="screening-changes-title">
-      <h2 id="screening-changes-title">스크리닝 변화</h2>
+      <section className="overview-screening dashboard-panel" aria-labelledby="screening-changes-title">
+      <header><h2 id="screening-changes-title">스크리닝 변화</h2></header>
       <section className="since-visit" aria-label="최근 실행 변화">
         <div className="visit-strategies">
           {latestRuns.map((item) => (
@@ -1235,7 +1235,7 @@ function OverviewView({ payload, index, radar, radarStatus, radarNews, briefing,
 
       </section>
       <div className="overview-working-grid">
-        <section className="latest-selection-mini">
+        <section className="latest-selection-mini dashboard-panel">
           <header><h2>최신 상위 종목</h2></header>
           <div className="mini-strategy-grid">
             {latestRuns.map((item) => (
@@ -1262,7 +1262,7 @@ function OverviewView({ payload, index, radar, radarStatus, radarNews, briefing,
           </div>
         </section>
 
-        <section className="backcast-preview">
+        <section className="backcast-preview dashboard-panel">
           <header><h2>{hasPerformancePreview ? "스크리너 성과" : "성과 비교 준비 중"}</h2></header>
           <div className="backcast-preview-body">
             <div className="backcast-performance-list">
