@@ -27,8 +27,8 @@ function BriefingCard({ headline, next, summary, date, actions, children, recent
     <div className="daily-briefing-body">
       {aiAvailable && <p className="daily-briefing-action-label">추천 행동</p>}
       <h3 className="daily-briefing-conclusion">{headline}</h3>
-      {next && <p className="daily-briefing-next">{next}</p>}
       {summary !== next && <p className="daily-briefing-reason">{summary}</p>}
+      {next && <p className="daily-briefing-next">{next}</p>}
     </div>
     {(actions || children) && <SectionFooter actions={
       <div className="daily-briefing-controls">
