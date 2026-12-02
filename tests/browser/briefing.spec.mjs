@@ -187,7 +187,8 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   const [headline, reason, next] = await card.locator('.daily-briefing-body > *').evaluateAll(nodes =>
     nodes.map(node => Number.parseFloat(getComputedStyle(node).fontSize)));
   expect(headline).toBeGreaterThan(reason);
-  expect(reason).toBeGreaterThan(next);
+  expect(reason).toBe(next);
+  await expect(card.locator('.daily-briefing-next')).toHaveCSS('font-weight', '600');
   await evidence.focus();
   await page.keyboard.press('Enter');
   await expect(card.getByText('공시에서 확인한 계약 근거')).toBeVisible();
@@ -204,6 +205,29 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   await expect(page).toHaveURL(/#\/overview$/);
   await expect(card.getByRole('heading', { name: 'TEST를 먼저 살펴보세요' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('a market-only briefing hides an unexplained ticker follow-up', async ({ page }) => {
+  const now = Date.now();
+  const data = dailyPayload(now);
+  const report = data.run_briefing;
+  report.evidence.push({
+    ...report.evidence[0], id: 'e2', strategy: 'RADAR', symbol: null,
+    text: '미국 장기금리 상승', url: null,
+  });
+  report.run_identities.push({
+    ...report.run_identities[0], strategy: 'RADAR', run_id: 'radar-1',
+    origin_kind: 'reviewed_market_feed',
+  });
+  Object.assign(report.action, {
+    stance: 'wait', symbol: null, headline: '새 매수는 쉬어 가세요',
+    rationale: '장기금리가 오르면 성장주에 부담이 커집니다.',
+    watch_trigger: 'TEST가 QQQ보다 강한지 지켜보세요.', evidence_ids: ['e2'],
+  });
+  const card = await openDailyBriefing(page, data);
+  await expect(card.getByRole('heading', { name: report.action.headline })).toBeVisible();
+  await expect(card.getByText(report.action.rationale)).toBeVisible();
+  await expect(card.locator('.daily-briefing-next')).toHaveCount(0);
 });
 
 test('missing inputs, service errors and expired reports keep the screener usable', async ({ page }) => {
@@ -269,8 +293,8 @@ test('authenticated market news has its own AI marker, impact and source disclos
     coverage: { search_complete: true },
     events: [{
       event_id: 'TEST_ONLY', headline: longHeadline, published_at: at,
-      summary: 'TEST_ONLY 정책금리 결정이 발표됐습니다.', why_it_matters: 'TEST_ONLY 차기 정책 경로가 중요합니다.',
-      watch_point: '다음 고용 지표를 확인합니다.',
+      summary: 'TEST_ONLY 정책금리 결정이 발표됐다.', why_it_matters: 'TEST_ONLY 차기 정책 경로가 중요하다.',
+      watch_point: '다음 고용 지표를 확인한다.',
       market_impact: { direction: 'uncertain', scope: '미국 주식', condition: '차기 정책 경로는 미확정입니다.' },
       sources: [{ url: 'https://example.com/release', published_at: at }],
     }],
@@ -323,7 +347,12 @@ test('authenticated market news has its own AI marker, impact and source disclos
   await title.click();
   expect(await title.boundingBox()).toEqual(closedTitle);
   await expect(first.getByText('다음 고용 지표를 확인합니다.', {exact:false})).toBeVisible();
-  await expect(first.locator('.radar-news-detail > p').first()).toHaveText(/다음에 볼 것/);
+  await expect(first.getByText('다음에 볼 것', {exact:true})).toHaveCount(0);
+  await expect(first.locator('.radar-news-detail > p')).toHaveText([
+    '다음 고용 지표를 확인합니다.',
+    'TEST_ONLY 정책금리 결정이 발표됐습니다.',
+    'TEST_ONLY 차기 정책 경로가 중요합니다.',
+  ]);
   const detailColors = () => first.locator('.radar-news-detail > p').evaluateAll(nodes =>
     nodes.map(node => getComputedStyle(node).color));
   const radarColors = await detailColors();
@@ -342,6 +371,9 @@ test('authenticated market news has its own AI marker, impact and source disclos
     page.locator('.daily-briefing').boundingBox(), section.boundingBox(),
   ]);
   expect(briefingBox.x).toBeCloseTo(newsBox.x, 0);
+  expect(briefingBox.width).toBeCloseTo(newsBox.width, 0);
+  expect(await stylesOf(section.getByRole('heading', { name: '시장 주요 뉴스' }), heading))
+    .toEqual(await stylesOf(page.getByRole('heading', { name: '오늘의 브리핑' }), heading));
   await expect(rows).toHaveCount(3);
   await title.click();
   expect(await detailColors()).toEqual(radarColors);

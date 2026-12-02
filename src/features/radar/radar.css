@@ -1,10 +1,10 @@
 /* Radar follows GENERAL SCREENER's terminal tokens and quiet disclosure rows. */
-.radar-view { color:var(--gs-text); }
+.radar-view { display:grid; align-content:start; gap:var(--gs-panel-gap); color:var(--gs-text); }
 .radar-view p { color:var(--gs-muted); line-height:1.65; word-break:keep-all; overflow-wrap:anywhere; }
 .radar-view .radar-page-header { display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin:0; }
 .radar-view .radar-page-header p { margin:8px 0 0; font-size:13px; }
 .radar-view .radar-page-header .radar-beta-label { margin:0; font:11px/1.5 var(--gs-mono); color:var(--gs-muted); white-space:nowrap; }
-.radar-gauge { border-block:1px solid var(--gs-divider-strong); padding:20px 0 22px; }
+.radar-gauge { padding-bottom:16px; }
 :is(.radar-score-meta,.radar-news-heading) { display:flex; justify-content:space-between; gap:12px; font:11px/1.5 var(--gs-mono); color:var(--gs-muted); }
 :is(.radar-score-meta,.radar-news-heading) time { color:var(--gs-text); }
 :is(.radar-score-meta,.radar-news-heading) h2 { margin:0; color:var(--gs-text); font:600 16px/1.5 var(--gs-sans); }
@@ -39,32 +39,29 @@
 .radar-score-foot>p { margin:0; font-size:12px; }
 .radar-view .radar-mixed { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; margin-top:8px; }
 .radar-mixed strong { font-weight:500; color:var(--gs-text); }
-.radar-section { margin-top:32px; }
-.radar-section-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px 20px; margin-bottom:16px; }
-.radar-section-heading h2 { margin:0; font:600 16px/1.5 var(--gs-sans); }
+.radar-section-heading { display:flex; align-items:center; justify-content:space-between; }
 .radar-section-heading p { margin:0; font-size:12px; }
 .radar-view .radar-section-intro { max-width:720px; margin:0 0 16px; font-size:13px; }
 .radar-section-intro strong { color:var(--gs-text); font-weight:500; }
-.radar-directions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px; border-top:1px solid var(--gs-divider-strong); }
+.radar-directions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gs-panel-gap); }
 .radar-direction-card { display:flex; flex-direction:column; min-width:0; padding:18px 0 14px; }
 .radar-direction-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
-.radar-direction-heading h3 { margin:0; font:600 14px/1.5 var(--gs-sans); }
+.radar-direction-heading h3 { margin:0; font:var(--gs-type-row); }
 .radar-direction-heading>strong { font-weight:500; font-size:12px; color:var(--gs-muted); }
 .radar-direction-heading .radar-issued { color:var(--gs-amber); }
 .radar-view .radar-condition-note { margin:8px 0 14px; font-size:12px; }
-.radar-reference-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:28px; padding:18px 0 22px; border-block:1px solid var(--gs-divider-strong); }
+.radar-reference-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--gs-panel-gap); padding:16px 0; }
 .radar-reference-item { display:flex; flex-direction:column; gap:16px; min-width:0; }
 .radar-view .radar-reference-rank { grid-column:1 / -1; margin:0; font-size:11px; }
-.radar-input-label h3 { margin:0; font:500 13px/1.5 var(--gs-sans); }
+.radar-input-label h3 { margin:0; font:var(--gs-type-row); }
 .radar-input-label p { margin:4px 0 0; font-size:12px; }
 .radar-card-value { display:flex; align-items:baseline; gap:8px; }
-.radar-card-value strong { font:500 26px/1.3 var(--gs-mono); }
+.radar-card-value strong { font:var(--gs-type-metric); }
 .radar-card-value>span { font-size:11px; color:var(--gs-muted); }
 .radar-view .radar-input-intro { margin:0 0 6px; font-size:13px; max-width:760px; }
 .radar-view .radar-input-rank-note { margin:0 0 16px; font-size:12px; }
 .radar-input-row { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(130px,.8fr) minmax(130px,.8fr); align-items:center; gap:24px; padding:16px 0; border-top:1px solid var(--gs-divider); }
 .radar-input-row .radar-card-value { justify-content:flex-end; flex-wrap:wrap; }
-.radar-input-row .radar-card-value strong { font-size:18px; }
 .radar-input-position { color:var(--gs-muted); font:11px/1.5 var(--gs-mono); }
 .radar-mini-track { position:relative; height:2px; background:var(--gs-divider); margin-top:10px; }
 .radar-mini-track i { position:absolute; width:2px; height:8px; top:-3px; background:var(--gs-muted); transform:translateX(-50%); }
@@ -109,14 +106,12 @@
   .radar-band-legend b { font-size:11px; white-space:nowrap; }
   .radar-reading h3 { font-size:18px; }
   .radar-reading p { font-size:12px; }
-  .radar-section-heading { flex-direction:column; align-items:flex-start; gap:5px; }
   .radar-directions { grid-template-columns:1fr; gap:0; }
   .radar-direction-card+.radar-direction-card { border-top:1px solid var(--gs-divider-strong); }
   .radar-reference-grid { grid-template-columns:1fr; gap:0; padding-block:0; }
   .radar-reference-item { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding:16px 0; }
   .radar-reference-item+.radar-reference-item { border-top:1px solid var(--gs-divider); }
   .radar-reference-item .radar-card-value { align-items:flex-end; flex-direction:column; gap:2px; }
-  .radar-reference-item .radar-card-value strong { font-size:22px; }
   .radar-input-row { grid-template-columns:minmax(0,1fr) auto; gap:12px; }
   .radar-input-row .radar-card-value { align-items:flex-end; flex-direction:column; gap:2px; }
   .radar-input-position { grid-column:1 / -1; display:flex; align-items:center; gap:20px; }
@@ -153,16 +148,14 @@
 .overview-radar .overview-radar-notice { color:var(--gs-amber); }
 @media(max-width:720px) {
   .radar-direction-card { padding:16px 0; }
-  .radar-directions { border-bottom:1px solid var(--gs-divider); }
   .overview-radar-reading { gap:16px; }
-  .overview-radar h2 { font-size:14px; }
 }
 
 /* Historical monthly means are an isolated optional encrypted reference. */
-.radar-seasonality { padding:22px 0 4px; }
+.radar-seasonality { padding:16px 0; border-top:1px solid var(--gs-divider); }
 .radar-seasonality-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px 16px; flex-wrap:wrap; }
-.radar-seasonality-heading h3 { margin:0; font:500 13px/1.5 var(--gs-sans); }
-.radar-seasonality-heading>span { color:var(--gs-muted); font:11px/1.5 var(--gs-sans); }
+.radar-seasonality-heading h3 { margin:0; font:var(--gs-type-row); }
+.radar-seasonality-heading>span { color:var(--gs-muted); font:var(--gs-type-caption); }
 .radar-seasonality-months { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:8px; margin:18px 0 0; }
 .radar-seasonality-month { min-width:0; text-align:center; border-top:1px solid transparent; padding-top:8px; }
 .radar-seasonality-month.is-current { border-color:var(--gs-green); background:color-mix(in srgb, var(--gs-green) 8%, transparent); }

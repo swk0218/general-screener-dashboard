@@ -16,8 +16,25 @@
   --gs-mono: "IBM Plex Mono", "IBM Plex Sans KR", "Cascadia Mono", "SFMono-Regular", Consolas,
     "Noto Sans Mono CJK KR", monospace;
   --gs-font: var(--gs-mono);
+  --gs-lead-size: 20px;
+  --gs-section-size: 16px;
+  --gs-type-lead: 600 var(--gs-lead-size)/1.45 var(--gs-sans);
+  --gs-type-section: 600 var(--gs-section-size)/1.5 var(--gs-sans);
+  --gs-type-row: 600 14px/1.5 var(--gs-sans);
+  --gs-type-body: 400 14px/1.65 var(--gs-sans);
+  --gs-type-caption: 400 11px/1.5 var(--gs-sans);
+  --gs-type-metric: 500 22px/1.3 var(--gs-mono);
+  --gs-panel-inset: 16px;
+  --gs-panel-gap: 24px;
   --topbar-height: 58px;
   --sidebar-width: 184px;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --gs-lead-size: 18px;
+    --gs-section-size: 14px;
+  }
 }
 
 html,

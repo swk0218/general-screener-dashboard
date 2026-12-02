@@ -51,17 +51,17 @@
 .stock-opinion p {
   max-width: 68ch;
   margin: 8px 0 0;
-  font: 400 14px/1.65 var(--gs-sans);
+  font: var(--gs-type-body);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
 .stock-opinion p strong { font-weight: 600; }
 .stock-opinion p + p { margin-top: 4px; }
-.stock-opinion h3 { font: 600 14px/1.5 var(--gs-sans); }
+.stock-opinion :is(h2,h3) { font: var(--gs-type-section); }
 
-.stock-briefing h3 { font: 600 15px/1.5 var(--gs-sans); }
-.stock-briefing .analysis-lead { max-width: 64ch; margin: 8px 0 0; font-size: 14px; }
+.stock-briefing h3 { font: var(--gs-type-row); }
+.stock-briefing .analysis-lead { max-width: 64ch; margin: 8px 0 0; font: var(--gs-type-body); }
 .briefing-header-meta {
   display: flex;
   align-items: center;
@@ -79,18 +79,18 @@
 .radar-news-title {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding-block: 9px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   color: var(--gs-text);
-  font: 500 13px/1.5 var(--gs-sans);
+  font: var(--gs-type-row);
 }
 .radar-news-row .radar-news-detail {
   padding-bottom: 12px;
   color: var(--gs-muted);
   overflow-anchor: none;
 }
-.radar-news-row .radar-news-detail p { color: inherit; }
+.radar-news-row .radar-news-detail p { max-width: 64ch; color: inherit; font: var(--gs-type-body); }
 .radar-news-row .radar-news-detail .radar-news-next {
   color: var(--gs-text);
   margin: 0 0 8px;
@@ -99,28 +99,8 @@
 .daily-briefing,
 .overview-briefing {
   min-width: 0;
-  margin-bottom: 24px;
   word-break: keep-all;
   overflow-wrap: anywhere;
-}
-
-:is(.daily-briefing, .overview-briefing) > header {
-  margin: 0;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--gs-divider-strong);
-}
-
-.daily-briefing > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
-  flex-wrap: wrap;
-}
-
-:is(.daily-briefing, .overview-briefing) > header h2 {
-  margin: 0;
-  font: 600 16px/1.5 var(--gs-sans);
 }
 
 .daily-briefing-body {
@@ -129,7 +109,7 @@
 
 .daily-briefing-conclusion {
   margin: 0 0 8px;
-  font: 600 20px/1.45 var(--gs-sans);
+  font: var(--gs-type-lead);
   letter-spacing: -.025em;
   color: var(--gs-text);
 }
@@ -138,21 +118,16 @@
 .overview-briefing article p {
   max-width: 64ch;
   margin: 0;
-  font: 400 14px/1.65 var(--gs-sans);
+  font: var(--gs-type-body);
 }
 
 .daily-briefing-body .daily-briefing-next {
   margin-top: 8px;
-  font-size: 13px;
   font-weight: 600;
 }
 
 .daily-briefing-body .daily-briefing-reason {
   color: var(--gs-muted);
-}
-
-@media (max-width:720px) {
-  .daily-briefing-conclusion { font-size: 18px; }
 }
 
 .daily-briefing-actions {
@@ -180,8 +155,8 @@
 .daily-briefing-sources :is(h4, p, ul) { margin: 0; }
 .daily-briefing-sources ul { padding-left: 18px; }
 .daily-briefing-sources a { color: var(--gs-green); }
-.daily-briefing-meta { color: var(--gs-muted); font-size: 12px; }
+.daily-briefing-meta { color: var(--gs-muted); font: var(--gs-type-caption); }
 
 .overview-briefing article { min-width: 0; padding: 12px 0 0; }
-.overview-briefing article h3 { margin: 0 0 4px; font: 600 14px/1.5 var(--gs-sans); }
+.overview-briefing article h3 { margin: 0 0 4px; font: var(--gs-type-row); }
 .overview-briefing article > p { margin-bottom: 12px; }

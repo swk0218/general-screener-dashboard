@@ -17,17 +17,22 @@ function Clock({ value }) {
   return <time dateTime={value}>{clock.format(new Date(value))} KST</time>;
 }
 
+function mentionsTicker(text, ticker) {
+  const escaped = ticker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^A-Za-z0-9])${escaped}($|[^A-Za-z0-9])`).test(text);
+}
+
 function BriefingCard({ headline, next, summary, date, actions, children, recent = false, aiAvailable = false }) {
   const basis = kstDateKey(date);
-  return <section className="daily-briefing" aria-labelledby="daily-briefing-title">
+  return <section className="daily-briefing dashboard-panel" aria-labelledby="daily-briefing-title">
     <header>
       <div className="ai-section-heading"><h2 id="daily-briefing-title">{recent ? '최근 브리핑' : '오늘의 브리핑'}</h2>{aiAvailable && <AIBadge available />}</div>
       {basis && <UpdateBadge date={basis} />}
     </header>
     <div className="daily-briefing-body">
       <h3 className="daily-briefing-conclusion">{headline}</h3>
-      {summary !== next && <p className="daily-briefing-reason">{summary}</p>}
-      {next && <p className="daily-briefing-next">{next}</p>}
+      {summary && summary !== headline && <p className="daily-briefing-reason">{summary}</p>}
+      {next && next !== headline && next !== summary && <p className="daily-briefing-next">{next}</p>}
     </div>
     {(actions || children) && <SectionFooter actions={
       <div className="daily-briefing-controls">
@@ -41,9 +46,9 @@ function BriefingCard({ headline, next, summary, date, actions, children, recent
 }
 
 function ReportEvidence({ report, cited }) {
-  const { rationale, watch_trigger: next, reversal_trigger: change } = report.action;
+  const { headline, rationale, watch_trigger: next, reversal_trigger: change } = report.action;
   return <>
-    {change !== next && change !== rationale && <dl className="daily-briefing-conditions">
+    {change !== headline && change !== next && change !== rationale && <dl className="daily-briefing-conditions">
       <div><dt>판단이 달라지는 경우</dt><dd>{change}</dd></div>
     </dl>}
     <div className="daily-briefing-sources">
@@ -111,7 +116,11 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
       {companies.length > 1 ? source.strategy + ' ' : ''}{action.symbol} 종목 보기
     </SectionAction>)
     : marketSources && <SectionAction onClick={onRadar}>뉴스와 시장 흐름 보기</SectionAction>;
-  return <BriefingCard headline={action.headline} next={action.watch_trigger} summary={action.rationale}
+  // Old market-only reports may contain a named follow-up without an explanation.
+  const unexplained = !action.symbol && report.evidence.some(({ symbol }) => symbol
+    && mentionsTicker(action.watch_trigger, symbol)
+    && !(mentionsTicker(action.rationale, symbol) && cited.some(row => row.symbol === symbol)));
+  return <BriefingCard headline={action.headline} next={unexplained ? null : action.watch_trigger} summary={action.rationale}
     date={report.data_as_of} actions={actions} recent={recent} aiAvailable>
     <ReportEvidence report={report} cited={cited} />
   </BriefingCard>;
