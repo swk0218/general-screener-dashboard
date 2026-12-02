@@ -9,7 +9,7 @@ export function StockOpinion({ symbol, opinion, compact = false }) {
     </header>
     {opinion ? <>
       <p><strong>{opinion.lead}</strong></p>
-      <p>{opinion.explanation}</p>
+      {opinion.explanation !== opinion.lead && <p>{opinion.explanation}</p>}
     </> : <p>이 선정 기록의 AI 브리핑은 아직 없습니다.</p>}
   </section>;
 }

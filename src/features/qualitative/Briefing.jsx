@@ -88,10 +88,10 @@ function MarketNewsRow({ item, news }) {
     <SectionDisclosure title={title}>
       <div className="radar-news-detail">
         <p>{item.why}</p>
-        {interpreted && <p><strong>다음에 볼 것</strong> {watchPoint}</p>}
+        {interpreted && watchPoint !== item.why && <p><strong>다음에 볼 것</strong> {watchPoint}</p>}
         <Evidence item={item}>
-          {item.summary !== item.why && <p>{item.summary}</p>}
-          {impact.scope && <p>{impact.scope} · {impact.condition}</p>}
+          {item.summary !== item.why && item.summary !== item.headline && <p>{item.summary}</p>}
+          {impact.scope && impact.condition !== item.why && <p>{impact.scope} · {impact.condition}</p>}
           <NewsEvidenceSummary item={item} />
           <NewsTiming news={news} />
         </Evidence>
