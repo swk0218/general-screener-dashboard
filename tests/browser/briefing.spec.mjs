@@ -181,8 +181,10 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   const action = ['color', 'fontFamily', 'fontSize', 'fontWeight', 'minHeight', 'gap'];
   expect(await stylesOf(card.locator('.section-footer .section-action'), action))
     .toEqual(await stylesOf(radar.locator('.section-footer .section-action'), action));
-  expect(await stylesOf(card.locator('.market-insight strong'), ['fontSize', 'fontWeight', 'lineHeight']))
-    .toEqual(await stylesOf(radar.locator('.market-insight strong'), ['fontSize', 'fontWeight', 'lineHeight']));
+  const [headline, next, reason] = await card.locator('.daily-briefing-body > *').evaluateAll(nodes =>
+    nodes.map(node => Number.parseFloat(getComputedStyle(node).fontSize)));
+  expect(headline).toBeGreaterThan(next);
+  expect(next).toBeGreaterThan(reason);
   await evidence.focus();
   await page.keyboard.press('Enter');
   await expect(card.getByText('공시에서 확인한 계약 근거')).toBeVisible();
@@ -257,12 +259,13 @@ function encryptNewsFixture(news) {
 test('authenticated market news has its own AI marker, impact and source disclosure', async ({ page }) => {
   test.skip(process.env.VITE_GPT_NEWS_ENABLED !== 'true', 'Requires the optional news sidecar.');
   const at = new Date(Date.now() - 10000).toISOString();
+  const longHeadline = 'TEST_ONLY 미국 중앙은행이 정책금리 유지와 다음 회의 일정을 발표했습니다';
   const news = {
     schema_version: 'radar_news_v1', policy_version: 'TEST_ONLY', run_id: 'TEST_ONLY',
     status: 'ready', affects_beta: false, cutoff_at: at, analyzed_at: at,
     coverage: { search_complete: true },
     events: [{
-      event_id: 'TEST_ONLY', headline: 'TEST_ONLY 금리 결정 발표', published_at: at,
+      event_id: 'TEST_ONLY', headline: longHeadline, published_at: at,
       summary: 'TEST_ONLY 정책금리 결정이 발표됐습니다.', why_it_matters: 'TEST_ONLY 차기 정책 경로가 중요합니다.',
       watch_point: '다음 고용 지표를 확인합니다.',
       market_impact: { direction: 'uncertain', scope: '미국 주식', condition: '차기 정책 경로는 미확정입니다.' },
@@ -311,8 +314,20 @@ test('authenticated market news has its own AI marker, impact and source disclos
   expect(colors[0]).toBe(colors[1]);
   await expect(first.locator('.radar-news-detail')).toBeHidden();
   await expect(section.locator('[aria-label="출처 확인 수준"]:visible')).toHaveCount(0);
-  await first.getByText('TEST_ONLY 금리 결정 발표', {exact:true}).click();
+  const title = first.getByText(longHeadline, {exact:true});
+  await title.scrollIntoViewIfNeeded();
+  const closedTitle = await title.boundingBox();
+  await title.click();
+  expect(await title.boundingBox()).toEqual(closedTitle);
   await expect(first.getByText('다음 고용 지표를 확인합니다.', {exact:false})).toBeVisible();
+  await expect(first.locator('.radar-news-detail > p').first()).toHaveText(/다음에 볼 것/);
+  const detailColors = () => first.locator('.radar-news-detail > p').evaluateAll(nodes =>
+    nodes.map(node => getComputedStyle(node).color));
+  const radarColors = await detailColors();
+  expect(radarColors).toHaveLength(3);
+  expect(radarColors[0]).toBe(colors[1]);
+  expect(radarColors[1]).toBe(radarColors[2]);
+  expect(radarColors[0]).not.toBe(radarColors[1]);
   await first.getByText('근거·출처', {exact:true}).click();
   await expect(first.getByRole('link', {name:'원문'})).toHaveAttribute('href', 'https://example.com/release');
   await expect(first.getByText('자료 기준', {exact:false})).toBeVisible();
@@ -325,6 +340,8 @@ test('authenticated market news has its own AI marker, impact and source disclos
   ]);
   expect(briefingBox.x).toBeCloseTo(newsBox.x, 0);
   await expect(rows).toHaveCount(3);
+  await title.click();
+  expect(await detailColors()).toEqual(radarColors);
 
   envelope = encryptNewsFixture({ ...news, events: [{ ...news.events[0], headline: '市場公告' }, ...news.events.slice(1)] });
   await page.reload();

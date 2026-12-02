@@ -25,9 +25,9 @@ function BriefingCard({ headline, next, summary, date, actions, children, recent
       {basis && <UpdateBadge date={basis} />}
     </header>
     <div className="daily-briefing-body">
-      <h3 className="market-insight"><strong>{headline}</strong></h3>
+      <h3 className="daily-briefing-conclusion">{headline}</h3>
       {next && <p className="daily-briefing-next">{next}</p>}
-      {summary !== next && <p>{summary}</p>}
+      {summary !== next && <p className="daily-briefing-reason">{summary}</p>}
     </div>
     {(actions || children) && <SectionFooter actions={
       <div className="daily-briefing-controls">
