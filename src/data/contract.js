@@ -631,7 +631,182 @@ function validatePerformanceBackcast(backcast, benchmark) {
   }
 }
 
-export function assertDashboardPayload(payload) {
+const BRIEFING_DAY = 86_400_000;
+const BRIEFING_LANES = new Map([
+  ["TENX", "published_screening"], ["MLG", "published_screening"],
+  ["RADAR", "reviewed_market_feed"], ["NEWS", "published_news"],
+  ["PUBLISHED", "published_data"], ["SEASONALITY", "published_data"],
+]);
+const BRIEFING_FALLBACK = new Set([
+  "insufficient_current_context", "policy_missing", "budget_blocked", "provider_timeout",
+  "provider_error", "invalid_response",
+]);
+const briefingBounds = {TENX: 8, MLG: 8, SEASONALITY: 366};
+
+function briefingTime(value, path) {
+  if (typeof value !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(value)) {
+    fail(path, "requires a UTC timestamp");
+  }
+  const instant = Date.parse(value);
+  if (!Number.isFinite(instant) || new Date(instant).toISOString().slice(0, 10) !== value.slice(0, 10)) {
+    fail(path, "invalid timestamp");
+  }
+  return instant;
+}
+
+function briefingArray(value, low, high, path) {
+  if (!Array.isArray(value) || value.length < low || value.length > high) fail(path, "invalid item count");
+}
+
+function briefingText(value, limit, path) {
+  requireText(value, path);
+  if (Array.from(value).length > limit || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) {
+    fail(path, "invalid briefing text");
+  }
+}
+
+function validateRunBriefing(report, payload) {
+  const path = "run_briefing";
+  requireObject(report, path);
+  requireExactKeys(report, ["schema_version", "status", "reason", "source_sha256", "data_as_of",
+    "generated_at", "run_identities", "evidence", "action", "model", "request_hash"], path);
+  const fallback = report.status === "fallback";
+  if (report.schema_version !== "general_screener_run_briefing_v1"
+    || (fallback ? !BRIEFING_FALLBACK.has(report.reason)
+      : !["generated", "cached"].includes(report.status)
+        || report.reason !== (report.status === "generated" ? "provider_completed" : "cached_report"))) {
+    fail(path, "invalid status");
+  }
+  if (fallback) {
+    if ("model" in report || "request_hash" in report) fail(path, "fallback cannot carry provider identity");
+  } else {
+    if (report.model !== "gpt-6-luna") fail(path, "unsupported model");
+    requireLowerHex(report.request_hash, 64, path);
+  }
+  requireLowerHex(report.source_sha256, 64, path);
+  const cutoff = briefingTime(report.data_as_of, path);
+  if (briefingTime(report.generated_at, path) < cutoff) fail(path, "generation precedes source cutoff");
+
+  const lanes = new Map(), stockSymbols = new Map();
+  briefingArray(report.run_identities, fallback ? 0 : 1, BRIEFING_LANES.size, path);
+  for (const source of report.run_identities) {
+    requireObject(source, path);
+    requireExactKeys(source, ["strategy", "run_id", "as_of", "valid_until", "trading_date", "origin_kind", "quality"], path);
+    const start = briefingTime(source.as_of, path);
+    const end = briefingTime(source.valid_until, path);
+    if (typeof source.run_id !== "string" || !/^[\w.:-]{1,96}$/.test(source.run_id)
+      || !BRIEFING_LANES.has(source.strategy) || lanes.has(source.strategy)
+      || BRIEFING_LANES.get(source.strategy) !== source.origin_kind
+      || !["observed", "limited"].includes(source.quality)
+      || (source.strategy === "SEASONALITY" && source.quality !== "limited")
+      || start > cutoff || end <= start || end - start > (briefingBounds[source.strategy] || 1) * BRIEFING_DAY) {
+      fail(path, "invalid source identity or window");
+    }
+    requireIsoDate(source.trading_date, path);
+    lanes.set(source.strategy, source);
+    if (STRATEGIES.has(source.strategy)) {
+      const latest = payload.runs.filter(run => run.strategy === source.strategy)
+        .sort((a, b) => Date.parse(b.report_created_at) - Date.parse(a.report_created_at))[0];
+      if (!latest || String(latest.run_id) !== source.run_id || Date.parse(latest.report_created_at) !== start) {
+        fail(path, "screening source must bind the latest run");
+      }
+      stockSymbols.set(source.strategy, new Set(payload.recommendations.filter(row =>
+        row.strategy === source.strategy && String(row.run_id) === source.run_id).map(row => row.symbol)));
+    }
+  }
+
+  briefingArray(report.evidence, fallback ? 0 : 1, 30, path);
+  const evidence = new Map();
+  for (const item of report.evidence) {
+    requireObject(item, path);
+    requireExactKeys(item, ["id", "strategy", "symbol", "text", "published_at", "url"], path);
+    const source = lanes.get(item.strategy);
+    const stocks = stockSymbols.get(item.strategy);
+    if (!source || typeof item.id !== "string" || !/^e(?:[1-9]|[12]\d|30)$/.test(item.id)
+      || evidence.has(item.id) || (stocks ? !stocks.has(item.symbol) : item.symbol !== null)
+      || briefingTime(item.published_at, path) > Date.parse(source.as_of)) fail(path, "unbound fact");
+    briefingText(item.text, 600, path);
+    if (item.url !== null) {
+      if (typeof item.url !== "string" || item.url.length > 1600 || /[\s\x00-\x1f]/.test(item.url)) fail(path, "invalid evidence URL");
+      let url;
+      try { url = new URL(item.url); } catch { fail(path, "invalid evidence URL"); }
+      if (url.protocol !== "https:" || url.username || url.password || !url.hostname) fail(path, "invalid evidence URL");
+    }
+    evidence.set(item.id, item);
+  }
+
+  const action = report.action;
+  requireObject(action, path);
+  requireExactKeys(action, ["stance", "symbol", "headline", "rationale", "watch_trigger",
+    "reversal_trigger", "evidence_ids"], path);
+  briefingArray(action.evidence_ids, fallback ? 0 : 1, 8, path);
+  if (new Set(action.evidence_ids).size !== action.evidence_ids.length
+    || action.evidence_ids.some(id => !evidence.has(id))) fail(path, "invalid citations");
+  const cited = action.evidence_ids.map(id => evidence.get(id));
+  const usable = row => Date.parse(lanes.get(row.strategy).valid_until) > cutoff;
+  if (!["prioritize", "watch", "wait"].includes(action.stance)
+    || (fallback && action.stance !== "wait")
+    || (action.stance === "wait" && action.symbol !== null)
+    || (action.symbol !== null && !cited.some(row => stockSymbols.has(row.strategy) && row.symbol === action.symbol && usable(row)))) {
+    fail(path, "invalid action");
+  }
+  if (action.stance === "prioritize" && (!action.symbol
+    || lanes.get("RADAR")?.quality !== "observed"
+    || !cited.some(row => row.strategy === "RADAR" && usable(row))
+    || [...stockSymbols.keys()].some(strategy => Date.parse(lanes.get(strategy).valid_until) > cutoff
+      && report.evidence.some(row => row.strategy === strategy) && !cited.some(row => row.strategy === strategy)))) {
+    fail(path, "prioritization requires comparison and current Radar");
+  }
+  for (const [name, limit] of [["headline", 160], ["rationale", 800], ["watch_trigger", 400], ["reversal_trigger", 400]]) {
+    briefingText(action[name], limit, path);
+  }
+}
+
+function validateStockBriefings(reports, payload) {
+  const path = "stock_briefings";
+  briefingArray(reports, 1, 2, path);
+  const strategies = new Set();
+  for (const report of reports) {
+    requireObject(report, path);
+    requireExactKeys(report, ["schema_version", "strategy", "run_id", "source_at",
+      "source_sha256", "generated_at", "model", "request_hash", "entries"], path);
+    if (report.schema_version !== "general_screener_stock_briefing_v1" || report.model !== "gpt-6-luna"
+      || !STRATEGIES.has(report.strategy) || strategies.has(report.strategy)) fail(path, "invalid cohort identity");
+    strategies.add(report.strategy);
+    requireText(report.run_id, path);
+    requireLowerHex(report.source_sha256, 64, path);
+    requireLowerHex(report.request_hash, 64, path);
+    const sourceAt = briefingTime(report.source_at, path);
+    const run = payload.runs.find(item => item.strategy === report.strategy && String(item.run_id) === report.run_id);
+    if (!run || sourceAt !== Date.parse(run.report_created_at)
+      || briefingTime(report.generated_at, path) < sourceAt) fail(path, "invalid selection or generation time");
+    const limit = report.strategy === "TENX" ? 5 : 10;
+    const symbols = new Set();
+    briefingArray(report.entries, 1, limit, path);
+    for (const entry of report.entries) {
+      requireObject(entry, path);
+      requireExactKeys(entry, ["symbol", "lead", "explanation", "evidence_ids"], path);
+      requireText(entry.symbol, path);
+      const pick = payload.recommendations.find(item => item.strategy === report.strategy
+        && String(item.run_id) === report.run_id && item.symbol === entry.symbol);
+      if (!pick || Number(pick.recommendation_rank) > limit || symbols.has(entry.symbol)) fail(path, "unbound stock");
+      symbols.add(entry.symbol);
+      briefingText(entry.lead, 80, path);
+      briefingText(entry.explanation, 120, path);
+      if (/[\r\n<>]|https?:\/\//i.test(entry.lead + entry.explanation)) fail(path, "invalid opinion text");
+      briefingArray(entry.evidence_ids, 1, 4, path);
+      const drivers = new Set(pick.detail?.drivers?.map(item => item.code));
+      if (new Set(entry.evidence_ids).size !== entry.evidence_ids.length
+        || !entry.evidence_ids.some(id => drivers.has(id))
+        || entry.evidence_ids.some(id => typeof id !== "string"
+          || (!drivers.has(id) && !/^(?:risk_[12]|event_[12]|ai_supply|saved_risk)$/.test(id)))) {
+        fail(path, "unbound citations");
+      }
+    }
+  }
+}
+
+export function assertDashboardPayload(payload, {omitInvalidBriefing = false} = {}) {
   requireObject(payload, "payload");
   if (payload.contract_version !== "general_screener_v2") {
     fail("contract_version", "unsupported contract");
@@ -973,5 +1148,16 @@ export function assertDashboardPayload(payload) {
     validatePerformanceBackcast(payload.performance_backcast, payload.benchmark);
   }
 
-  return payload;
+  let validated = payload;
+  for (const [key, validate] of [["run_briefing", validateRunBriefing], ["stock_briefings", validateStockBriefings]]) {
+    if (!Object.hasOwn(payload, key)) continue;
+    try {
+      validate(payload[key], payload);
+    } catch (error) {
+      if (!omitInvalidBriefing) throw error;
+      if (validated === payload) validated = {...payload};
+      delete validated[key];
+    }
+  }
+  return validated;
 }

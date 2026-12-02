@@ -1,4 +1,6 @@
-import { ChevronRight, TriangleAlert, BellOff } from 'lucide-react';
+import { RadarNews } from "../qualitative/Briefing.jsx";
+import { TriangleAlert, BellOff } from 'lucide-react';
+import { SectionDisclosure } from '../../components/SectionElements.jsx';
 import { useRadarPresentation } from './use-radar-presentation.js';
 import { inputGaugeCards, thresholdPosition } from './gauge-model.js';
 import { GaugeCard, InputProvenance, formatRadarNumber as number } from './GaugeCard.jsx';
@@ -10,7 +12,9 @@ import './radar.css';
 
 const BANDS = [['저점 경보','0–19'],['냉각 구간','20–39'],['중립','40–59'],['과열 구간','60–79'],['고점 경보','80–100']];
 function Disclosure({title,children}) {
-  return <details className="radar-explanation"><summary>{title}<ChevronRight size={16} aria-hidden="true" /></summary><div className="radar-detail-content">{children}</div></details>;
+  return <SectionDisclosure className="radar-explanation" title={title}>
+    <div className="radar-detail-content">{children}</div>
+  </SectionDisclosure>;
 }
 
 function DirectionSignal({side,data,unavailable:displayUnavailable,retained}) {
@@ -41,11 +45,12 @@ function DirectionSignal({side,data,unavailable:displayUnavailable,retained}) {
   </section>;
 }
 
-export function RadarView({delivery=null,seasonality=null,status=undefined}) {
+export function RadarView({radarNews=null,delivery=null,seasonality=null,status=undefined}) {
   const {data,observation,conflict,stale,level,headline,eventLabel,eventKind,displayScore,clocks,updateDate,sourceDate,displayUnavailable,basisDate,freshnessNote}=useRadarPresentation(delivery,status);
   const cards=inputGaugeCards(displayUnavailable?null:data),retainedCards=inputGaugeCards(data),daily=data?.operating_status==='DAILY_MODEL_COMPUTED';
   return <section className="secondary-view radar-view">
     <h1 className="sr-only">시장 신호 (Beta)</h1>
+    <RadarNews value={radarNews} />
     <section className="radar-gauge" aria-labelledby="radar-composite-title">
       <div className="radar-score-meta"><h2 id="radar-composite-title">시장 전환 지수 (Beta)</h2><RadarUpdate date={updateDate} sourceDate={sourceDate} basisDate={basisDate} note={freshnessNote}/></div>
       <div className="radar-hero-content"><MarketGauge score={displayScore} level={displayUnavailable?'계산 불가':level==='CONFLICT'?'단일 점수 없음':level}/>
@@ -86,3 +91,4 @@ export function RadarView({delivery=null,seasonality=null,status=undefined}) {
     </section>
   </section>;
 }
+

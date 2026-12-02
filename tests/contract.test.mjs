@@ -46,6 +46,31 @@ test("accepts the dashboard v2 contract", () => {
   assert.equal(assertDashboardPayload(payload), payload);
 });
 
+test("a stock briefing binds to the original issuer and run without replacing the official result", () => {
+  const payload = validPayload();
+  payload.recommendations[0].detail = validDetail();
+  const report = {
+    schema_version: "general_screener_stock_briefing_v1", strategy: "MLG", run_id: "run-1",
+    source_at: payload.runs[0].report_created_at, generated_at: "2026-08-05T02:48:00Z",
+    model: "gpt-6-luna", source_sha256: "a".repeat(64), request_hash: "b".repeat(64),
+    entries: [{symbol: "TEST", lead: "선정에서 이익의 질이 강점입니다.",
+      explanation: "다음 실적에서도 이 강점이 이어지는지 봅니다.", evidence_ids: ["quality"]}],
+  };
+  assert.equal(assertDashboardPayload({...payload, stock_briefings: [report]}).stock_briefings[0], report);
+  for (const change of [
+    row => { row.run_id = "another-run"; },
+    row => { row.entries[0].symbol = "OTHER"; },
+    row => { row.entries[0].evidence_ids = ["growth"]; },
+    row => { row.generated_at = "2026-08-01T00:00:00Z"; },
+  ]) {
+    const corrupt = structuredClone(report);
+    change(corrupt);
+    const booked = {...payload, stock_briefings: [corrupt]};
+    assert.throws(() => assertDashboardPayload(booked), /stock_briefings/);
+    assert.deepEqual(assertDashboardPayload(booked, {omitInvalidBriefing: true}), payload);
+  }
+});
+
 test("accepts native TENX2 and immutable legacy TENX score names without conversion", () => {
   for (const name of ["tenx_score", "tenx_final_score"]) {
     const payload = validPayload();
@@ -473,4 +498,41 @@ test("accepts fail-closed HOLD coverage with nullable observation fields", () =>
   };
   payload.evidence_status = payload.performance.evidence_status;
   assert.equal(assertDashboardPayload(payload), payload);
+});
+
+test("run briefing binds current Radar, the cited ticker and the latest official run", () => {
+  const payload = validPayload();
+  const stamp = payload.runs[0].report_created_at;
+  const report = {
+    schema_version:"general_screener_run_briefing_v1",status:"generated",reason:"provider_completed",
+    model:"gpt-6-luna",request_hash:"a".repeat(64),source_sha256:"b".repeat(64),
+    data_as_of:"2026-08-05T03:00:00Z",generated_at:"2026-08-05T03:02:00Z",
+    run_identities:[
+      {strategy:"MLG",run_id:"run-1",as_of:stamp,valid_until:"2026-08-06T02:45:36Z",
+        trading_date:"2026-08-05",origin_kind:"published_screening",quality:"observed"},
+      {strategy:"RADAR",run_id:"radar-1",as_of:stamp,valid_until:"2026-08-06T02:00:00Z",
+        trading_date:"2026-08-04",origin_kind:"reviewed_market_feed",quality:"observed"},
+    ],
+    evidence:[
+      {id:"e1",strategy:"MLG",symbol:"TEST",text:"게시 검토 근거",published_at:stamp,url:null},
+      {id:"e2",strategy:"RADAR",symbol:null,text:"시장 근거",published_at:stamp,url:null},
+    ],
+    action:{stance:"prioritize",symbol:"TEST",headline:"먼저 검토",rationale:"근거를 확인합니다.",
+      watch_trigger:"공식 자료 발표를 확인합니다.",reversal_trigger:"근거 변경 시 다시 검토합니다.",
+      evidence_ids:["e1","e2"]},
+  };
+  payload.run_briefing = report;
+  assert.equal(assertDashboardPayload(payload).run_briefing, report);
+  for (const tamper of [
+    r => { r.action.symbol = "OTHER"; },
+    r => { r.action.evidence_ids = ["e1"]; },
+    r => { r.run_identities[0].run_id = "older"; },
+    r => { r.evidence[0].published_at = "2026-08-05T04:00:00Z"; },
+    r => { r.evidence[0].url = "https://key:secret@example.org"; },
+  ]) {
+    const changed = structuredClone(payload);
+    tamper(changed.run_briefing);
+    assert.throws(() => assertDashboardPayload(changed), /run_briefing/);
+    assert.deepEqual(assertDashboardPayload(changed, {omitInvalidBriefing:true}), validPayload());
+  }
 });

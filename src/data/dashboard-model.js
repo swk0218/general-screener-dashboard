@@ -359,12 +359,14 @@ function optionalNumber(value) {
     : Number(value);
 }
 
-function makeTransition(status, run, recommendation, previousRecommendation, missingRunCount, streak) {
+function makeTransition(status, run, recommendation, previousRecommendation, missingRunCount, streak, isBaseline = false) {
   const currentRank = optionalNumber(recommendation?.recommendation_rank);
   const currentScore = optionalNumber(recommendation?.score);
   const previousRank = optionalNumber(previousRecommendation?.recommendation_rank);
   const previousScore = optionalNumber(previousRecommendation?.score);
-  const scoreBasisChanged = run.strategy === "TENX" && Boolean(recommendation) && Boolean(previousRecommendation)
+  const rankingBasisChanged = run.strategy === "TENX" && Boolean(recommendation && previousRecommendation)
+    && (recommendation.ranking_basis ?? "quantitative_score") !== (previousRecommendation.ranking_basis ?? "quantitative_score");
+  const scoreBasisChanged = rankingBasisChanged || run.strategy === "TENX" && Boolean(recommendation) && Boolean(previousRecommendation)
     && recommendation?.detail?.score_breakdown?.score_name
       !== previousRecommendation?.detail?.score_breakdown?.score_name;
   return Object.freeze({
@@ -384,6 +386,8 @@ function makeTransition(status, run, recommendation, previousRecommendation, mis
     rankDelta: currentRank === null || previousRank === null ? null : previousRank - currentRank,
     scoreDelta: scoreBasisChanged || currentScore === null || previousScore === null ? null : currentScore - previousScore,
     scoreBasisChanged,
+    rankingBasisChanged,
+    isBaseline,
     missingRunCount,
     streak,
   });
@@ -400,6 +404,7 @@ export function createDashboardIndex(payload = {}) {
   const runByKey = new Map();
   const recommendationsByRun = new Map();
   const recommendationByRunSymbol = new Map();
+  const stockBriefingByRunSymbol = new Map();
   const runChangesByKey = new Map();
   const symbolTimelineByStrategySymbol = new Map();
   const historySearchTextByRun = new Map();
@@ -422,6 +427,12 @@ export function createDashboardIndex(payload = {}) {
       recommendation,
     );
   });
+
+  for (const report of payload.stock_briefings || []) {
+    for (const entry of report.entries) {
+      stockBriefingByRunSymbol.set(recommendationIndexKey(report.strategy, report.run_id, entry.symbol), entry);
+    }
+  }
 
   runsByStrategy.forEach((strategyRuns, strategy) => {
     const frozenRuns = Object.freeze([...strategyRuns]);
@@ -463,6 +474,7 @@ export function createDashboardIndex(payload = {}) {
           immediatePrevious || priorAppearance?.recommendation || null,
           missingRunCount,
           streak,
+          runIndex === 0,
         );
         transitions.push(transition);
         if (!timelineEventsBySymbol.has(symbol)) timelineEventsBySymbol.set(symbol, []);
@@ -556,6 +568,7 @@ export function createDashboardIndex(payload = {}) {
     runByKey,
     recommendationsByRun,
     recommendationByRunSymbol,
+    stockBriefingByRunSymbol,
     runChangesByKey,
     symbolTimelineByStrategySymbol,
     historySearchTextByRun,
@@ -568,6 +581,10 @@ export function getIndexedRunRecommendations(index, strategy, runId) {
 
 export function getIndexedRecommendation(index, strategy, runId, symbol) {
   return index?.recommendationByRunSymbol?.get(recommendationIndexKey(strategy, runId, symbol)) || null;
+}
+
+export function getIndexedStockBriefing(index, strategy, runId, symbol) {
+  return index.stockBriefingByRunSymbol.get(recommendationIndexKey(strategy, runId, symbol)) || null;
 }
 
 export function getIndexedRunChanges(index, strategy, runId) {
