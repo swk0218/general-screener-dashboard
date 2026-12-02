@@ -17,17 +17,17 @@ function Clock({ value }) {
   return <time dateTime={value}>{clock.format(new Date(value))} KST</time>;
 }
 
-export function BriefingCard({ headline, summary, reconsider, date, actions, children, aiAvailable = false }) {
+function BriefingCard({ headline, next, summary, date, actions, children, recent = false, aiAvailable = false }) {
   const basis = kstDateKey(date);
   return <section className="daily-briefing" aria-labelledby="daily-briefing-title">
     <header>
-      <div className="ai-section-heading"><h2 id="daily-briefing-title">오늘의 브리핑</h2>{aiAvailable && <AIBadge available />}</div>
+      <div className="ai-section-heading"><h2 id="daily-briefing-title">{recent ? '최근 브리핑' : '오늘의 브리핑'}</h2>{aiAvailable && <AIBadge available />}</div>
       {basis && <UpdateBadge date={basis} />}
     </header>
     <div className="daily-briefing-body">
       <h3 className="market-insight"><strong>{headline}</strong></h3>
-      <p>{summary}</p>
-      {reconsider && <p className="daily-briefing-reconsider"><strong>다시 볼 때</strong> {reconsider}</p>}
+      {next && <p className="daily-briefing-next">{next}</p>}
+      {summary !== next && <p>{summary}</p>}
     </div>
     {(actions || children) && <SectionFooter actions={
       <div className="daily-briefing-controls">
@@ -41,9 +41,10 @@ export function BriefingCard({ headline, summary, reconsider, date, actions, chi
 }
 
 function ReportEvidence({ report, cited }) {
+  const { rationale, watch_trigger: next, reversal_trigger: change } = report.action;
   return <>
-    {report.action.watch_trigger !== report.action.reversal_trigger && <dl className="daily-briefing-conditions">
-      <div><dt>다음에 볼 것</dt><dd>{report.action.watch_trigger}</dd></div>
+    {change !== next && change !== rationale && <dl className="daily-briefing-conditions">
+      <div><dt>판단이 달라지는 경우</dt><dd>{change}</dd></div>
     </dl>}
     <div className="daily-briefing-sources">
       {report.run_identities.map(source => {
@@ -90,18 +91,14 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
   if (!report) return null;
   const action = report.action;
   const cited = report.evidence.filter(fact => action.evidence_ids.includes(fact.id));
-  const expired = now < Date.parse(report.generated_at) - 5000
-    || now >= Date.parse(report.data_as_of) + DAY
+  const future = now < Date.parse(report.generated_at) - 5000;
+  const recent = now >= Date.parse(report.data_as_of) + DAY
     || report.run_identities.some(source => Date.parse(source.valid_until) > Date.parse(report.data_as_of)
       && now >= Date.parse(source.valid_until) && cited.some(row => row.strategy === source.strategy));
-  if (expired || report.status === 'fallback') {
-    const waitingForMarket = !expired && report.reason === 'insufficient_current_context';
+  if (future || report.status === 'fallback') {
     return <BriefingCard
-      date={expired ? null : report.data_as_of}
-      headline={waitingForMarket ? '오늘 판단은 새 미국장 자료가 나온 뒤에' : '오늘의 판단을 확인할 수 없습니다'}
-      summary={waitingForMarket
-        ? '새 장 마감 자료가 들어오면 시장 분위기가 달라졌는지 확인합니다.'
-        : '지금 볼 수 있는 시장 흐름과 상위 종목을 확인하세요.'}
+      headline="브리핑을 확인할 수 없습니다"
+      summary="시장 흐름과 상위 종목은 계속 볼 수 있습니다."
       actions={<SectionAction onClick={onRadar}>시장 흐름 보기</SectionAction>}
     />;
   }
@@ -111,9 +108,8 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
     onClick={() => onOpenDetail(source.strategy, source.run_id, action.symbol)}>
     {companies.length > 1 ? source.strategy + ' ' : ''}{action.symbol} 종목 보기
   </SectionAction>);
-  const reconsider = action.reversal_trigger === action.rationale ? null : action.reversal_trigger;
-  return <BriefingCard headline={action.headline} summary={action.rationale} reconsider={reconsider}
-    date={report.data_as_of} actions={actions} aiAvailable>
+  return <BriefingCard headline={action.headline} next={action.watch_trigger} summary={action.rationale}
+    date={report.data_as_of} actions={actions} recent={recent} aiAvailable>
     <ReportEvidence report={report} cited={cited} />
   </BriefingCard>;
 }

@@ -57,6 +57,7 @@
 }
 
 .stock-opinion p strong { font-weight: 600; }
+.stock-opinion p + p { margin-top: 4px; }
 .stock-opinion h3 { font: 600 14px/1.5 var(--gs-sans); }
 
 .stock-briefing h3 { font: 600 15px/1.5 var(--gs-sans); }
@@ -133,10 +134,9 @@
   font: 400 14px/1.65 var(--gs-sans);
 }
 
-.daily-briefing-body .daily-briefing-reconsider {
-  margin-top: 8px;
-  color: var(--gs-muted);
-  font-size: 13px;
+.daily-briefing-body .daily-briefing-next {
+  margin-bottom: 6px;
+  font-weight: 600;
 }
 
 .daily-briefing-actions {

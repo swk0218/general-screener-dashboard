@@ -103,8 +103,13 @@ function MarketNewsRow({ item, news }) {
 export function RadarNews({value}) {
   const [now,setNow]=useState(()=>Date.now());
   useEffect(()=>{const refresh=()=>setNow(Date.now());const timer=setInterval(refresh,60000);window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);};},[]);
-  const news=radarBriefing(value,now);
-  if(!news)return null;
+  const report=radarBriefing(value,now);
+  if(!report)return null;
+  const events = report.events.filter(({headline, summary, why, presentation}) =>
+    !/\p{Script=Han}/u.test([headline, summary, why, presentation.watchPoint,
+      presentation.impact.scope, presentation.impact.condition].join(' ')));
+  const news = report.events.length && !events.length ? {...report, status:'unavailable', events}
+    : {...report, events};
   const hasNews = news.events.length > 0;
   const aiAvailable = news.status !== 'stale' && (hasNews || news.emptyResultVerified);
   const basis = kstDateKey(news.cacheDataAsOf || news.dataAsOf);
