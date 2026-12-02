@@ -85,12 +85,16 @@
   color: var(--gs-text);
   font: 500 13px/1.5 var(--gs-sans);
 }
-.radar-news-row details[open] > summary > .radar-news-title {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  padding-block: 8px;
+.radar-news-row .radar-news-detail {
+  padding-bottom: 12px;
+  color: var(--gs-muted);
+  overflow-anchor: none;
 }
-.radar-news-detail { padding-bottom: 12px; }
+.radar-news-row .radar-news-detail p { color: inherit; }
+.radar-news-row .radar-news-detail .radar-news-next {
+  color: var(--gs-text);
+  margin: 0 0 8px;
+}
 
 .daily-briefing,
 .overview-briefing {
@@ -123,8 +127,11 @@
   padding: 16px 0;
 }
 
-.daily-briefing-body h3 {
+.daily-briefing-conclusion {
   margin: 0 0 8px;
+  font: 600 20px/1.45 var(--gs-sans);
+  letter-spacing: -.025em;
+  color: var(--gs-text);
 }
 
 .daily-briefing-body p,
@@ -137,6 +144,15 @@
 .daily-briefing-body .daily-briefing-next {
   margin-bottom: 6px;
   font-weight: 600;
+}
+
+.daily-briefing-body .daily-briefing-reason {
+  font-size: 13px;
+  color: var(--gs-muted);
+}
+
+@media (max-width:720px) {
+  .daily-briefing-conclusion { font-size: 18px; }
 }
 
 .daily-briefing-actions {
