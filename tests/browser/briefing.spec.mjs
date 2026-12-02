@@ -130,7 +130,7 @@ function dailyPayload(now, reason) {
   };
 }
 
-async function openDailyBriefing(page, data) {
+async function openDailyBriefing(page, data, title = '오늘의 브리핑') {
   const encrypted = await encryptEnvelope(data, password);
   await page.route('**/data/payload.enc.json*', route => route.fulfill({ json: encrypted }));
   for (const file of ['radar-observation.json', 'market-radar.enc.json', 'radar-seasonality.enc.json', 'radar-news.enc.json']) {
@@ -139,7 +139,7 @@ async function openDailyBriefing(page, data) {
   await page.goto(`/?briefing=${data.run_briefing.reason}#/overview`);
   await page.locator('input[type=password]').fill(password);
   await page.locator('button[type=submit]').click();
-  const card = page.getByRole('region', { name: '오늘의 브리핑' });
+  const card = page.getByRole('region', { name: title });
   await expect(card).toBeVisible();
   return card;
 }
@@ -155,7 +155,8 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   await expect(card.locator('.update-badge')).toHaveText('12.02 Updated');
   await expect(card.getByRole('heading', { name: 'TEST를 먼저 살펴보세요' })).toBeVisible();
   await expect(card.getByText('새 계약이 실적으로 이어지는지 지켜볼 만합니다.')).toBeVisible();
-  await expect(card.getByText('다시 볼 때', {exact:true})).toBeVisible();
+  await expect(card.locator('h3 + p')).toHaveText('다음 실적에서 계약 매출을 확인합니다.');
+  await expect(card.getByText('판단이 달라지는 경우', {exact:true})).toBeHidden();
   await expect(card.getByText(/공시에서 확인한 계약 근거/)).toBeHidden();
   await expect(card).not.toContainText('gpt-6-luna');
   const briefing = await card.boundingBox();
@@ -185,7 +186,7 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   await evidence.focus();
   await page.keyboard.press('Enter');
   await expect(card.getByText('공시에서 확인한 계약 근거')).toBeVisible();
-  await expect(card.getByText('다음에 볼 것', {exact:true})).toBeVisible();
+  await expect(card.getByText('판단이 달라지는 경우', {exact:true})).toBeVisible();
   await expect(card.getByRole('link', { name: '원문 보기' })).toHaveAttribute('href', 'https://example.com/filing');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await evidence.focus();
@@ -203,9 +204,8 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
 test('missing inputs, service errors and expired reports keep the screener usable', async ({ page }) => {
   const now = Date.now();
   const states = [
-    ['insufficient_current_context', now, '오늘 판단은 새 미국장 자료가 나온 뒤에'],
-    ['provider_timeout', now, '오늘의 판단을 확인할 수 없습니다'],
-    [null, now - 86_400_000, '오늘의 판단을 확인할 수 없습니다'],
+    ['insufficient_current_context', now, '브리핑을 확인할 수 없습니다'],
+    ['provider_timeout', now, '브리핑을 확인할 수 없습니다'],
   ];
   for (const [reason, at, headline] of states) {
     const card = await openDailyBriefing(page, dailyPayload(at, reason));
@@ -218,6 +218,9 @@ test('missing inputs, service errors and expired reports keep the screener usabl
     await expect(page).toHaveURL(/#\/radar$/);
     await page.unrouteAll();
   }
+  const recent = await openDailyBriefing(page, dailyPayload(now - 86_400_000), '최근 브리핑');
+  await expect(recent.getByRole('heading', { name: 'TEST를 먼저 살펴보세요' })).toBeVisible();
+  await expect(recent.locator('.update-badge')).toHaveText(/Updated$/);
 });
 
 test('optional news failure is quiet and lock drops late sidecar responses',async({page})=>{
@@ -271,7 +274,8 @@ test('authenticated market news has its own AI marker, impact and source disclos
     market_impact: { direction: index ? 'positive' : 'negative', scope: '미국 주식', condition: '다음 자료 확인 필요' },
   })));
   let envelope = encryptNewsFixture(news);
-  await page.route('**/data/payload.enc.json*', route => route.fulfill({ json: payload }));
+  const overviewPayload = await encryptEnvelope(dailyPayload(Date.now()), password);
+  await page.route('**/data/payload.enc.json*', route => route.fulfill({ json: overviewPayload }));
   await page.route('**/data/radar-news.enc.json*', route => route.fulfill({ json: envelope }));
   for (const file of ['radar-observation.json', 'market-radar.enc.json', 'radar-seasonality.enc.json']) {
     await page.route(`**/data/${file}*`, route => route.fulfill({ status: 404 }));
@@ -313,6 +317,22 @@ test('authenticated market news has its own AI marker, impact and source disclos
   await expect(first.getByRole('link', {name:'원문'})).toHaveAttribute('href', 'https://example.com/release');
   await expect(first.getByText('자료 기준', {exact:false})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.evaluate(() => { location.hash = '#/overview'; });
+  await expect(page.locator('.daily-briefing + .radar-news')).toBeVisible();
+  await expect(page.locator('.radar-news + .overview-radar')).toBeVisible();
+  const [briefingBox, newsBox] = await Promise.all([
+    page.locator('.daily-briefing').boundingBox(), section.boundingBox(),
+  ]);
+  expect(briefingBox.x).toBeCloseTo(newsBox.x, 0);
+  await expect(rows).toHaveCount(3);
+
+  envelope = encryptNewsFixture({ ...news, events: [{ ...news.events[0], headline: '市場公告' }, ...news.events.slice(1)] });
+  await page.reload();
+  await page.locator('input[type=password]').fill(password);
+  await page.locator('button[type=submit]').click();
+  await expect(rows).toHaveCount(2);
+  await expect(section.getByText('市場公告')).toHaveCount(0);
+
   envelope = encryptNewsFixture({ ...news, events: [] });
   await page.reload();
   await page.locator('input[type=password]').fill(password);
