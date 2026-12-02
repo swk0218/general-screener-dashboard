@@ -148,12 +148,12 @@
 }
 
 .daily-briefing-body .daily-briefing-next {
-  margin-bottom: 6px;
+  margin-top: 8px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .daily-briefing-body .daily-briefing-reason {
-  font-size: 13px;
   color: var(--gs-muted);
 }
 

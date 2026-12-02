@@ -157,7 +157,8 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   await expect(card.locator('.daily-briefing-action-label + h3')).toHaveText('TEST를 먼저 살펴보세요');
   await expect(card.getByText('추천 행동', {exact:true})).toBeVisible();
   await expect(card.getByText('새 계약이 실적으로 이어지는지 지켜볼 만합니다.')).toBeVisible();
-  await expect(card.locator('h3 + p')).toHaveText('다음 실적에서 계약 매출을 확인합니다.');
+  await expect(card.locator('h3 + p')).toHaveText('새 계약이 실적으로 이어지는지 지켜볼 만합니다.');
+  await expect(card.locator('h3 + p + p')).toHaveText('다음 실적에서 계약 매출을 확인합니다.');
   await expect(card.getByText('판단이 달라지는 경우', {exact:true})).toBeHidden();
   await expect(card.getByText(/공시에서 확인한 계약 근거/)).toBeHidden();
   await expect(card).not.toContainText('gpt-6-luna');
@@ -183,10 +184,10 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   const action = ['color', 'fontFamily', 'fontSize', 'fontWeight', 'minHeight', 'gap'];
   expect(await stylesOf(card.locator('.section-footer .section-action'), action))
     .toEqual(await stylesOf(radar.locator('.section-footer .section-action'), action));
-  const [headline, next, reason] = await card.locator('.daily-briefing-body > :not(.daily-briefing-action-label)').evaluateAll(nodes =>
+  const [headline, reason, next] = await card.locator('.daily-briefing-body > :not(.daily-briefing-action-label)').evaluateAll(nodes =>
     nodes.map(node => Number.parseFloat(getComputedStyle(node).fontSize)));
-  expect(headline).toBeGreaterThan(next);
-  expect(next).toBeGreaterThan(reason);
+  expect(headline).toBeGreaterThan(reason);
+  expect(reason).toBeGreaterThan(next);
   await evidence.focus();
   await page.keyboard.press('Enter');
   await expect(card.getByText('공시에서 확인한 계약 근거')).toBeVisible();
