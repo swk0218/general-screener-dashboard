@@ -25,6 +25,7 @@ function BriefingCard({ headline, next, summary, date, actions, children, recent
       {basis && <UpdateBadge date={basis} />}
     </header>
     <div className="daily-briefing-body">
+      {aiAvailable && <p className="daily-briefing-action-label">추천 행동</p>}
       <h3 className="daily-briefing-conclusion">{headline}</h3>
       {next && <p className="daily-briefing-next">{next}</p>}
       {summary !== next && <p className="daily-briefing-reason">{summary}</p>}
@@ -104,10 +105,13 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
   }
   const companies = action.symbol ? report.run_identities.filter(source => ['MLG', 'TENX'].includes(source.strategy)
     && cited.some(row => row.strategy === source.strategy && row.symbol === action.symbol)) : [];
-  const actions = companies.length > 0 && companies.map(source => <SectionAction key={source.strategy}
-    onClick={() => onOpenDetail(source.strategy, source.run_id, action.symbol)}>
-    {companies.length > 1 ? source.strategy + ' ' : ''}{action.symbol} 종목 보기
-  </SectionAction>);
+  const marketSources = cited.some(fact => fact.strategy === 'NEWS' || fact.strategy === 'RADAR');
+  const actions = companies.length
+    ? companies.map(source => <SectionAction key={source.strategy}
+      onClick={() => onOpenDetail(source.strategy, source.run_id, action.symbol)}>
+      {companies.length > 1 ? source.strategy + ' ' : ''}{action.symbol} 종목 보기
+    </SectionAction>)
+    : marketSources && <SectionAction onClick={onRadar}>뉴스와 시장 흐름 보기</SectionAction>;
   return <BriefingCard headline={action.headline} next={action.watch_trigger} summary={action.rationale}
     date={report.data_as_of} actions={actions} recent={recent} aiAvailable>
     <ReportEvidence report={report} cited={cited} />
