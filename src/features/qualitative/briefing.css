@@ -141,12 +141,6 @@
   font: 400 14px/1.65 var(--gs-sans);
 }
 
-.daily-briefing-body .daily-briefing-action-label {
-  margin: 0 0 4px;
-  font: 600 12px/1.5 var(--gs-sans);
-  color: var(--gs-muted);
-}
-
 .daily-briefing-body .daily-briefing-next {
   margin-top: 8px;
   font-size: 13px;
