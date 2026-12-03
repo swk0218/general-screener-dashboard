@@ -219,6 +219,18 @@ test('a saved briefing separates the issuer from the market and skips process co
   await expect(card.getByText(/확인되지/)).toHaveCount(0);
 });
 
+test('a cross-screen briefing states the candidate and investment reason once', async ({page}) => {
+  const data = dailyPayload(Date.now());
+  data.run_briefing.action.rationale = '장기금리가 성장주에 부담을 줍니다.\n\n'
+    + 'MLG와 TENX 후보 중에서는 TEST부터 볼 만합니다. '
+    + 'MLG·TENX 가운데 TEST는 낮은 선행 이익배수와 높은 영업이익률이 강점입니다.';
+  const card = await openDailyBriefing(page, data);
+  await expect(card.locator('.daily-briefing-reason')).toHaveText([
+    '장기금리가 성장주에 부담을 줍니다.',
+    'MLG와 TENX 후보 중에서는 TEST부터 볼 만합니다. 예상 이익 대비 낮은 주가와 높은 영업이익률이 강점입니다.',
+  ]);
+});
+
 test('a market-only briefing hides an unexplained ticker follow-up', async ({ page }) => {
   const now = Date.now();
   const data = dailyPayload(now);
