@@ -641,7 +641,7 @@ const BRIEFING_FALLBACK = new Set([
   "insufficient_current_context", "policy_missing", "budget_blocked", "provider_timeout",
   "provider_error", "invalid_response",
 ]);
-const briefingBounds = {TENX: 8, MLG: 8, SEASONALITY: 366};
+const briefingBounds = {TENX: 30, MLG: 30, RADAR: 30, NEWS: 30, SEASONALITY: 366};
 
 function briefingTime(value, path) {
   if (typeof value !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(value)) {
