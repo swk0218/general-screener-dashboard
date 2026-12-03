@@ -1492,7 +1492,7 @@ function MethodologyView({ benchmark, section, onSection }) {
                 <ul className="method-bullets">
                   <li>성장 이력: 최근 최대 2년 연평균 + 최신 전년 대비</li>
                   <li>성장 전망: 애널리스트 매출 예상</li>
-                  <li>현금 품질: 운전자본·주식보상 조정 영업현금</li>
+                  <li>현금 품질: 운전자본·주식보상을 조정한 영업현금에서 CAPEX 차감</li>
                   <li>투자대상: ADR·리츠 및 지정 제외 업종 제외</li>
                 </ul>
               </section>
@@ -1505,7 +1505,8 @@ function MethodologyView({ benchmark, section, onSection }) {
                 <details className="method-formula-details">
                   <summary>배점 산정식 보기<ChevronRight size={16} aria-hidden="true"/></summary>
                   <p className="tenx-score-formula">42GV + 33GY + 25GCV</p>
-                  <p>G 성장 전망 · Y 비용·가격 대비 사업기여<br />C 조정 영업현금 · V 가격부담 반영</p>
+                  <p>G 성장 전망 · Y 비용·가격 대비 사업기여<br />C 현금 품질 · V 가격부담 반영</p>
+                  <p>2026년 12월 3일부터 적용되는 운영 기준은 CAPEX 차감 전 0%, 차감 후 100%입니다. 최근 두 회계연도의 현금 점수를 50:50으로 반영합니다.</p>
                   <p>V = 두 전망연도 (1+B)<sup>−0.25</sup>의 평균<br />B = 전망 매출총이익 대비 가격부담 ÷ 20</p>
                 </details>
               </section>
