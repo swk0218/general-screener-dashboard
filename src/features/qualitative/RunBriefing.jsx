@@ -8,6 +8,7 @@ const NAMES = {
   MLG: 'MLG', TENX: 'TENX', RADAR: '시장 흐름', NEWS: '시장 뉴스',
   PUBLISHED: '과거 성과', SEASONALITY: 'SPY 계절성',
 };
+const SCREENER_SCOPE = /^(?:MLG\s*(?:와|·|및|\/)\s*TENX|TENX\s*(?:와|·|및|\/)\s*MLG)\s*(?:(?:후보|종목)(?:군|들)?\s*)?(?:중|가운데)(?:에서는|에서|서는)?\s+/u;
 const clock = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -17,16 +18,35 @@ function Clock({ value }) {
   return <time dateTime={value}>{clock.format(new Date(value))} KST</time>;
 }
 
+function escapedTicker(ticker) {
+  return ticker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function mentionsTicker(text, ticker) {
-  const escaped = ticker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^A-Za-z0-9])${escaped}($|[^A-Za-z0-9])`).test(text);
+  return new RegExp(`(^|[^A-Za-z0-9])${escapedTicker(ticker)}($|[^A-Za-z0-9])`).test(text);
+}
+
+function stockConclusion(text, ticker) {
+  const parts = text.match(/^(.+?[.!?])\s+(.+)$/u);
+  if (!parts || !SCREENER_SCOPE.test(parts[1]) || !mentionsTicker(parts[1], ticker)) return text;
+  const [, focus, reason] = parts;
+  const subject = new RegExp(`^${escapedTicker(ticker)}(?:은|는|이|가)\\s+`, 'u');
+  const detail = reason.replace(SCREENER_SCOPE, '');
+  const concise = subject.test(detail) ? detail.replace(subject, '') : reason;
+  const plain = concise.replace(/(낮은|높은)\s+선행\s+(?:이익\s*배수|PER)/gu,
+    (_, level) => `예상 이익 대비 ${level} 주가`);
+  return `${focus} ${plain}`;
 }
 
 function briefingParagraphs({ rationale, symbol }) {
   const paragraphs = rationale.split(/\n{2,}/).map(text => text.trim().replace(
     /^(?:오늘\s+)?(?:시장 단계|시장 상황|시장 데이터|시황)(?:는|가|이)?\s*(?:아직\s+)?확인되지\s+않[^,]*,\s*/u, '',
   )).filter(Boolean);
-  if (paragraphs.length !== 1 || !symbol) return paragraphs;
+  if (!symbol || !paragraphs.length) return paragraphs;
+  if (paragraphs.length > 1) {
+    paragraphs[1] = stockConclusion(paragraphs[1], symbol);
+    return paragraphs;
+  }
   const sentences = paragraphs[0].split(/(?<=[.!?])\s+/u);
   const stockStart = sentences.findIndex(sentence => mentionsTicker(sentence, symbol));
   return stockStart > 0
