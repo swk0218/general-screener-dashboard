@@ -22,7 +22,19 @@ function mentionsTicker(text, ticker) {
   return new RegExp(`(^|[^A-Za-z0-9])${escaped}($|[^A-Za-z0-9])`).test(text);
 }
 
-function BriefingCard({ headline, next, summary, date, actions, children, recent = false, aiAvailable = false }) {
+function briefingParagraphs({ rationale, symbol }) {
+  const paragraphs = rationale.split(/\n{2,}/).map(text => text.trim().replace(
+    /^(?:오늘\s+)?(?:시장 단계|시장 상황|시장 데이터|시황)(?:는|가|이)?\s*(?:아직\s+)?확인되지\s+않[^,]*,\s*/u, '',
+  )).filter(Boolean);
+  if (paragraphs.length !== 1 || !symbol) return paragraphs;
+  const sentences = paragraphs[0].split(/(?<=[.!?])\s+/u);
+  const stockStart = sentences.findIndex(sentence => mentionsTicker(sentence, symbol));
+  return stockStart > 0
+    ? [sentences.slice(0, stockStart).join(' '), sentences.slice(stockStart).join(' ')]
+    : paragraphs;
+}
+
+function BriefingCard({ headline, paragraphs = [], date, actions, children, recent = false, aiAvailable = false }) {
   const basis = kstDateKey(date);
   return <section className="daily-briefing dashboard-panel" aria-labelledby="daily-briefing-title">
     <header>
@@ -31,8 +43,8 @@ function BriefingCard({ headline, next, summary, date, actions, children, recent
     </header>
     <div className="daily-briefing-body">
       <h3 className="daily-briefing-conclusion">{headline}</h3>
-      {summary && summary !== headline && <p className="daily-briefing-reason">{summary}</p>}
-      {next && next !== headline && next !== summary && <p className="daily-briefing-next">{next}</p>}
+      {paragraphs.filter(text => text !== headline).map((text, index) =>
+        <p className="daily-briefing-reason" key={index}>{text}</p>)}
     </div>
     {(actions || children) && <SectionFooter actions={
       <div className="daily-briefing-controls">
@@ -103,7 +115,7 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
   if (future || report.status === 'fallback') {
     return <BriefingCard
       headline="브리핑을 확인할 수 없습니다"
-      summary="시장 흐름과 상위 종목은 계속 볼 수 있습니다."
+      paragraphs={['시장 흐름과 상위 종목은 계속 볼 수 있습니다.']}
       actions={<SectionAction onClick={onRadar}>시장 흐름 보기</SectionAction>}
     />;
   }
@@ -116,11 +128,7 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
       {companies.length > 1 ? source.strategy + ' ' : ''}{action.symbol} 종목 보기
     </SectionAction>)
     : marketSources && <SectionAction onClick={onRadar}>뉴스와 시장 흐름 보기</SectionAction>;
-  // Old market-only reports may contain a named follow-up without an explanation.
-  const unexplained = !action.symbol && report.evidence.some(({ symbol }) => symbol
-    && mentionsTicker(action.watch_trigger, symbol)
-    && !(mentionsTicker(action.rationale, symbol) && cited.some(row => row.symbol === symbol)));
-  return <BriefingCard headline={action.headline} next={unexplained ? null : action.watch_trigger} summary={action.rationale}
+  return <BriefingCard headline={action.headline} paragraphs={briefingParagraphs(action)}
     date={report.data_as_of} actions={actions} recent={recent} aiAvailable>
     <ReportEvidence report={report} cited={cited} />
   </BriefingCard>;

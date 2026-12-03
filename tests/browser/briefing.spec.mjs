@@ -110,7 +110,7 @@ function dailyPayload(now, reason) {
       stance: ready ? 'watch' : 'wait',
       symbol: ready ? 'TEST' : null,
       headline: 'TEST를 먼저 살펴보세요',
-      rationale: '새 계약이 실적으로 이어지는지 지켜볼 만합니다.',
+      rationale: '장기금리 상승이 성장주에 부담을 줍니다.\n\nTEST는 새 공급 계약이 강점입니다.',
       watch_trigger: '다음 실적에서 계약 매출을 확인합니다.',
       reversal_trigger: '계약이 취소되면 우선순위를 다시 봅니다.',
       evidence_ids: ['e1'],
@@ -156,9 +156,10 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   await expect(card.getByRole('heading', { name: 'TEST를 먼저 살펴보세요' })).toBeVisible();
   await expect(card.locator('.daily-briefing-body > h3:first-child')).toHaveText('TEST를 먼저 살펴보세요');
   await expect(card.getByText('추천 행동', {exact:true})).toHaveCount(0);
-  await expect(card.getByText('새 계약이 실적으로 이어지는지 지켜볼 만합니다.')).toBeVisible();
-  await expect(card.locator('h3 + p')).toHaveText('새 계약이 실적으로 이어지는지 지켜볼 만합니다.');
-  await expect(card.locator('h3 + p + p')).toHaveText('다음 실적에서 계약 매출을 확인합니다.');
+  await expect(card.locator('.daily-briefing-reason')).toHaveText([
+    '장기금리 상승이 성장주에 부담을 줍니다.', 'TEST는 새 공급 계약이 강점입니다.',
+  ]);
+  await expect(card.getByText('다음 실적에서 계약 매출을 확인합니다.')).toHaveCount(0);
   await expect(card.getByText('판단이 달라지는 경우', {exact:true})).toBeHidden();
   await expect(card.getByText(/공시에서 확인한 계약 근거/)).toBeHidden();
   await expect(card).not.toContainText('gpt-6-luna');
@@ -184,11 +185,11 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   const action = ['color', 'fontFamily', 'fontSize', 'fontWeight', 'minHeight', 'gap'];
   expect(await stylesOf(card.locator('.section-footer .section-action'), action))
     .toEqual(await stylesOf(radar.locator('.section-footer .section-action'), action));
-  const [headline, reason, next] = await card.locator('.daily-briefing-body > *').evaluateAll(nodes =>
+  const [headline, market, stock] = await card.locator('.daily-briefing-body > *').evaluateAll(nodes =>
     nodes.map(node => Number.parseFloat(getComputedStyle(node).fontSize)));
-  expect(headline).toBeGreaterThan(reason);
-  expect(reason).toBe(next);
-  await expect(card.locator('.daily-briefing-next')).toHaveCSS('font-weight', '600');
+  expect(headline).toBeGreaterThan(market);
+  expect(market).toBe(stock);
+  await expect(card.locator('.daily-briefing-reason').last()).toHaveCSS('margin-top', '8px');
   await evidence.focus();
   await page.keyboard.press('Enter');
   await expect(card.getByText('공시에서 확인한 계약 근거')).toBeVisible();
@@ -205,6 +206,17 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   await expect(page).toHaveURL(/#\/overview$/);
   await expect(card.getByRole('heading', { name: 'TEST를 먼저 살펴보세요' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('a saved briefing separates the issuer from the market and skips process copy', async ({page}) => {
+  const data = dailyPayload(Date.now());
+  data.run_briefing.action.rationale = '오늘 시장 단계는 확인되지 않았고, '
+    + '장기금리가 성장주에 부담을 줍니다. TEST는 새 공급 계약이 강점입니다.';
+  const card = await openDailyBriefing(page, data);
+  await expect(card.locator('.daily-briefing-reason')).toHaveText([
+    '장기금리가 성장주에 부담을 줍니다.', 'TEST는 새 공급 계약이 강점입니다.',
+  ]);
+  await expect(card.getByText(/확인되지/)).toHaveCount(0);
 });
 
 test('a market-only briefing hides an unexplained ticker follow-up', async ({ page }) => {

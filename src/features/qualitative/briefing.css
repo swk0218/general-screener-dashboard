@@ -121,13 +121,13 @@
   font: var(--gs-type-body);
 }
 
-.daily-briefing-body .daily-briefing-next {
-  margin-top: 8px;
-  font-weight: 600;
-}
-
 .daily-briefing-body .daily-briefing-reason {
   color: var(--gs-muted);
+}
+
+.daily-briefing-body .daily-briefing-reason + .daily-briefing-reason {
+  margin-top: 8px;
+  color: var(--gs-text);
 }
 
 .daily-briefing-actions {
