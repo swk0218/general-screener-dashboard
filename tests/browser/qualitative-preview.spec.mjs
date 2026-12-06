@@ -13,7 +13,7 @@ test('local actual-result reader needs no password, explains timeout, clears and
  await upload(fixture());
  const panel=page.getByRole('region',{name:'TEST 실제 정성 검토'});
  await expect(panel).toContainText('원점수는 과거 수치 실행의 기록');
- await expect(panel).toContainText('응답 시간이 초과');await expect(panel).toContainText('사건 보정 Q');await expect(panel).toContainText('미평가');
+ await expect(panel).toContainText('시간 안에 AI 검토 결과를 받지 못해');await expect(panel).toContainText('사업 소식 보정');await expect(panel).toContainText('평가 없음');
  await expect(panel).not.toContainText('PRIVATE_NOT_FOR_DISPLAY');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:testInfo.outputPath('qualitative-timeout-TEST_ONLY.png'),fullPage:true});
@@ -21,12 +21,12 @@ test('local actual-result reader needs no password, explains timeout, clears and
  const invalid=fixture();invalid.full_cohort_evaluation=true;await upload(invalid);
  await expect(page.getByRole('alert')).toContainText('검토 JSON 파일을 확인');await expect(panel).toHaveCount(0);
  const recovered=fixture();recovered.recommendation.qualitative.reason='provider_http_error';await upload(recovered);
- await expect(panel).toContainText('응답을 받지 못해');expect(errors).toEqual([]);
+ await expect(panel).toContainText('AI 검토 결과를 받지 못해');expect(errors).toEqual([]);
  const empty=fixture();Object.assign(empty.recommendation,{qualitative_adjustment:0,adjusted_score:70});
  Object.assign(empty.recommendation.qualitative,{status:'evaluated',q:0,event:null,data_as_of:'2026-11-17T09:00:00Z',analyzed_at:'2026-11-17T09:01:00Z',assessment_method:'verified_empty_candidate_set',model:'not_used',coverage:{scope:'fmp_stock_news_first_page',claim:'retrieved_candidate_set_only'}});
  empty.receipt.provider_calls=0;await upload(empty);
- await expect(panel.getByText('AI',{exact:true})).toHaveAttribute('data-available','false');
- await expect(panel).toContainText('확인한 FMP 뉴스 후보 없음');await expect(panel).toContainText('후보 확인 · 모델 미사용');
+ await expect(panel.getByText('AI',{exact:true})).toHaveCount(0);
+ await expect(panel).toContainText('확인한 뉴스에서 점수에 반영할 사업 소식이 없었습니다.');await expect(panel).toContainText('FMP 뉴스 첫 페이지를 살펴봤습니다.');
  await expect(panel).not.toContainText('실제 API 응답');await expect(panel).not.toContainText('악재 없음');
  await page.reload();await expect(panel).toHaveCount(0);
 });

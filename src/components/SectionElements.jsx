@@ -12,11 +12,11 @@ export function kstDateKey(value) {
   return [year, month, day].join('-');
 }
 
-export function UpdateBadge({ date, suffix = 'Updated', className = '' }) {
-  const session = typeof date === 'string' ? date.slice(0, 10) : null;
+export function UpdateBadge({ date, suffix = 'Updated', meaning = '갱신일', className = '' }) {
+  const session = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(date) ? date.slice(0, 10) : null;
   return <time className={`update-badge ${className}`.trim()}
-    title={session ? `자료 기준일 ${session}` : '자료 없음'} dateTime={session || undefined}>
-    {session ? `${session.slice(5).replace('-', '.')} ${suffix}` : '자료 없음'}
+    title={session ? `${meaning} ${session}` : '날짜 기록 없음'} dateTime={session || undefined}>
+    {session ? `${session.slice(5).replace('-', '.')} ${suffix}` : '날짜 기록 없음'}
   </time>;
 }
 

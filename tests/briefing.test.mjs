@@ -12,25 +12,25 @@ test('absent enrichment preserves current UI; disabled and failure are not norma
  assert.deepEqual(stockBriefing({qualitative:{status:'unevaluated'}}).scores,[]);
 });
 test('provider failures have Korean recovery copy and preserve unevaluated Q',()=>{
- for(const [reason,copy] of [['provider_timeout',/응답 시간이 초과/],['provider_http_error',/응답을 받지 못해/],['operating_window_closed',/이번 실행의 정성 분석 시간이 지나/],['unexpected_private_trace',/평가 결과를 확인하지 못했습니다/]]){
+ for(const [reason,copy] of [['provider_timeout',/시간 안에 AI 검토 결과를 받지 못해/],['provider_http_error',/검토 결과를 받지 못해/],['operating_window_closed',/정해진 시간 안에 AI 검토를 마치지 못했습니다/],['unexpected_private_trace',/이 회차에는 AI 검토 결과가 없습니다/]]){
   const row={symbol:'TEST',strategy:'TENX',quantitative_score:70,ranking_basis:'quantitative_score',qualitative:{status:'unevaluated',q:null,reason}};
   const before=structuredClone(row),view=stockBriefing(row);
   assert.match(view.reason,copy);assert.doesNotMatch(view.reason,/provider_|private_trace/);
-  assert.deepEqual(view.scores,[['원점수 S',70],['사건 보정 Q','미평가'],['보정 점수 T','미산출']]);
+  assert.deepEqual(view.scores,[['기존 점수',70],['사업 소식 보정','평가 없음'],['보정 후 점수','계산하지 않음']]);
   assert.deepEqual(row,before);
  }
- assert.match(stockBriefing({qualitative:{status:'unknown_private_status'}}).reason,/数値|수치 결과/);
+ assert.match(stockBriefing({qualitative:{status:'unknown_private_status'}}).reason,/AI가 검토한 내용을 표시할 수 없습니다/);
 });
 test('TENX displays S Q T independently without reordering, clamps validated',()=>{
  const row=tenx(),copy=structuredClone(row),model=stockBriefing(row);
- assert.deepEqual(model.scores,[['원점수 S',59],['사건 보정 Q',2],['보정 점수 T',61]]);
- assert.match(model.rankingCopy,/원점수 기준/);assert.deepEqual(row,copy);
+ assert.deepEqual(model.scores,[['기존 점수',59],['사업 소식 보정',2],['보정 후 점수',61]]);
+ assert.match(model.rankingCopy,/기존 점수를 사용했고/);assert.deepEqual(row,copy);
  row.qualitative_adjustment=4;assert.equal(stockBriefing(row).status,'invalid');
  const capped=tenx();capped.quantitative_score=99;capped.adjusted_score=100;assert.equal(stockBriefing(capped).status,'evaluated');
 });
 test('missing event, issuer mismatch, future evidence and bad math never appear evaluated',()=>{
  for(const mutate of [r=>r.qualitative.event=null,r=>r.qualitative.event={...event,symbol:'OTHER'},r=>r.qualitative.event={...event,published_at:'2026-11-08T00:00:00Z'},r=>r.adjusted_score=62,r=>r.qualitative.event={...event,source_url:'javascript:alert(1)'}]){const row=tenx();mutate(row);assert.equal(stockBriefing(row).status,'invalid');}
- const zero=tenx();zero.qualitative.q=0;zero.qualitative.event=null;zero.qualitative_adjustment=0;zero.adjusted_score=59;assert.equal(stockBriefing(zero).summary,'평가된 후보에서 반영할 사건 없음');
+ const zero=tenx();zero.qualitative.q=0;zero.qualitative.event=null;zero.qualitative_adjustment=0;zero.adjusted_score=59;assert.equal(stockBriefing(zero).summary,'확인한 뉴스에서 점수에 반영할 사업 소식이 없었습니다.');
 });
 test('MLG validates existing E/A and declared delta, never adds legacy judgment twice',()=>{
  const row={symbol:'TEST',strategy:'MLG',qualitative:{status:'evaluated',legacy_a:3,adopted_a:3,legacy_e:.82,adopted_e:.15,score_delta:-4.02,data_as_of:cutoff,analyzed_at:analyzed,events:[event]}};
@@ -58,10 +58,10 @@ test('malformed news entries and future publication clocks isolate failure',()=>
 });
 test('verified empty FMP candidates retain limited coverage and no-model claim',()=>{
  const row=tenx();row.qualitative_adjustment=0;row.adjusted_score=59;
- Object.assign(row.qualitative,{q:0,event:null,assessment_method:'verified_empty_candidate_set',reason:'확인한 FMP 뉴스 후보 없음',model:'not_used',coverage:{scope:'fmp_stock_news_first_page',claim:'retrieved_candidate_set_only'}});
+ Object.assign(row.qualitative,{q:0,event:null,assessment_method:'verified_empty_candidate_set',reason:'살펴본 FMP 뉴스에서 해당하는 소식을 찾지 못했습니다.',model:'not_used',coverage:{scope:'fmp_stock_news_first_page',claim:'retrieved_candidate_set_only'}});
  const result=stockBriefing(row);
- assert.equal(result.label,'후보 확인 · 모델 미사용');
- assert.equal(result.summary,'확인한 FMP 뉴스 후보 없음 · FMP 뉴스 첫 페이지에서 수집된 후보 범위에 한정합니다.');
+ assert.equal(result.label,'반영할 사업 소식 없음');
+ assert.equal(result.summary,'살펴본 FMP 뉴스에서 해당하는 소식을 찾지 못했습니다. · FMP 뉴스 첫 페이지를 살펴봤습니다.');
  assert.doesNotMatch(result.summary,/악재 없음|유효 사건 없음/);
  for(const mutate of [v=>v.qualitative.coverage.claim='all_news',v=>v.qualitative.model='gpt',v=>v.qualitative.event=event]){
   const invalid=structuredClone(row);mutate(invalid);assert.equal(stockBriefing(invalid).status,'invalid');
@@ -69,7 +69,7 @@ test('verified empty FMP candidates retain limited coverage and no-model claim',
 });
 
 test('collection scope uses only fixed enum copy for evaluated cached and unevaluated',()=>{
- const labels={fmp_stock_news_first_page:'FMP 뉴스 첫 페이지 중 시점 조건을 충족한 후보 범위',unverified_candidate_set:'선택 근거 범위 · 전체 사건 수집 미확인'};
+ const labels={fmp_stock_news_first_page:'FMP 뉴스 첫 페이지에서 기준 시각에 맞는 소식을 살펴봤습니다.',unverified_candidate_set:'확인한 사업 소식의 범위에서 평가했습니다.'};
  for(const status of ['evaluated','cached','unevaluated'])for(const [scope,label] of Object.entries(labels)){
   const row=tenx();Object.assign(row.qualitative,{status,collection_scope:scope,scope_label:'UNTRUSTED RAW RECEIPT'});
   const before=structuredClone(row),model=stockBriefing(row);assert.equal(model.scopeCopy,label);assert.deepEqual(row,before);assert.doesNotMatch(JSON.stringify(model),/UNTRUSTED RAW RECEIPT/);
@@ -92,7 +92,7 @@ test('MLG business evidence is independent of event news and never changes score
   const bad=structuredClone(row);mutate(bad);assert.equal(stockBriefing(bad).status,'invalid');
  }
  const removed=structuredClone(row);Object.assign(removed.qualitative,{legacy_a:3,adopted_a:0,score_delta:-3,ai_supply:'ineligible'});removed.qualitative.ai_evidence.role=null;
- assert.match(stockBriefing(removed).aiEvidence.summary,/공급 가점 제외/);
+ assert.match(stockBriefing(removed).aiEvidence.summary,/가점을 반영하지 않았습니다/);
  delete row.qualitative.ai_evidence;assert.equal(stockBriefing(row).status,'evaluated');
 });
 
@@ -110,16 +110,16 @@ test('unknown source timezone preserves raw clock and validates the full conserv
 });
 test('collection counts and page warning are validated and do not echo arbitrary labels',()=>{
  const row=tenx();Object.assign(row.qualitative,{collection_scope:'fmp_stock_news_first_page',collection_summary:{raw_count:5,admitted_count:2,excluded_count:2,pagination_may_continue:true,scope_label:'UNTRUSTED'}});
- assert.equal(stockBriefing(row).collectionCopy,'수집 5건 · 시점 조건 채택 2건 · 제외 2건 · 다음 페이지 후보가 더 있을 수 있음');
+ assert.equal(stockBriefing(row).collectionCopy,'수집 5건 · 검토한 소식 2건 · 제외 2건 · 다음 페이지 후보가 더 있을 수 있음');
  for(const bad of [{raw_count:-1},{admitted_count:8},{excluded_count:1.5},{pagination_may_continue:'true'}]){const other=structuredClone(row);Object.assign(other.qualitative.collection_summary,bad);assert.equal(stockBriefing(other).collectionCopy,null);}
 });
 
 test('uncertain excluded news remains visible and unevaluated Q never becomes zero',()=>{
  const row={symbol:'TEST',strategy:'TENX',quantitative_score:70,ranking_basis:'quantitative_score',qualitative:{status:'unevaluated',reason:'incomplete_collection',collection_scope:'fmp_stock_news_first_page',collection_summary:{raw_count:2,admitted_count:1,excluded_count:1,uncertain_time_count:1,pagination_may_continue:false}}};
  const before=structuredClone(row),view=stockBriefing(row);
- assert.match(view.collectionCopy,/발행 시각 경계 미확정 1건/);
- assert.match(view.reason,/불완전/);
- assert.deepEqual(view.scores,[['원점수 S',70],['사건 보정 Q','미평가'],['보정 점수 T','미산출']]);
+ assert.match(view.collectionCopy,/발행 시각 불확실 1건/);
+ assert.match(view.reason,/충분히 모으지 못해/);
+ assert.deepEqual(view.scores,[['기존 점수',70],['사업 소식 보정','평가 없음'],['보정 후 점수','계산하지 않음']]);
  assert.deepEqual(row,before);
  for(const count of [-1,2,1.5,'1']){row.qualitative.collection_summary.uncertain_time_count=count;assert.equal(stockBriefing(row).collectionCopy,null);}
 });
@@ -128,7 +128,7 @@ test('uncertain excluded news remains visible and unevaluated Q never becomes ze
 test('retained legacy risks disclose observation count without granting evaluation',()=>{
  const row={strategy:'MLG',qualitative:{status:'unevaluated',legacy_risk_retained:true,legacy_observation_count:3,legacy_observations:[{quote:'PRIVATE_RAW_MUST_NOT_DISPLAY'}]}};
  const view=stockBriefing(row);
- assert.equal(view.legacyCopy,'과거 위험 관찰 3건 유지 · 해소 검토 필요');
+ assert.equal(view.legacyCopy,'이전에 기록한 위험 3건을 이번에도 반영했습니다.');
  assert.equal(view.status,'unevaluated');assert.deepEqual(view.scores,[]);
  assert.doesNotMatch(JSON.stringify(view),/PRIVATE_RAW_MUST_NOT_DISPLAY/);
  for(const count of [0,-1,2001,1.5,'3']){row.qualitative.legacy_observation_count=count;assert.equal(stockBriefing(row).legacyCopy,undefined);}
@@ -151,7 +151,7 @@ test('observed availability keeps source timezone unknown and exposes its separa
 
 test('retained boundary context is described separately from excluded sources',()=>{
  const row=tenx();Object.assign(row.qualitative,{collection_scope:'fmp_stock_news_first_page',collection_summary:{raw_count:4,admitted_count:4,excluded_count:0,boundary_context_count:1,pagination_may_continue:false}});
- assert.match(stockBriefing(row).collectionCopy,/검토 후보 4건.*90일 경계 문맥 1건/);
+ assert.match(stockBriefing(row).collectionCopy,/검토 후보 4건.*90일 경계에 걸린 소식 1건/);
  row.qualitative.collection_summary.boundary_context_count=5;assert.equal(stockBriefing(row).collectionCopy,null);
 });
 
@@ -159,7 +159,7 @@ test('verified partial Radar events disclose incomplete candidate coverage',()=>
  const packet=radar();packet.coverage={scope:'verified_retrieved_candidates',other_candidates_unverified:true};
  const model=radarBriefing(packet,Date.parse(analyzed));
  assert.equal(model.status,'ready');assert.equal(model.events.length,1);
- assert.match(model.label,/일부 후보 미확인/);assert.match(model.coverageCopy,/독립 검증/);
+ assert.match(model.label,/일부 후보 미확인/);assert.match(model.coverageCopy,/원문을 따로 확인하지 못했을 수 있습니다/);
 });
 
 test('provider citation news never shows a model quote as original verified text',()=>{
@@ -176,8 +176,8 @@ test('optional assessment persistence failure is visible without changing the nu
  const row={symbol:'TEST',strategy:'TENX',quantitative_score:70,ranking_basis:'quantitative_score',
    qualitative:{status:'unevaluated',q:null,reason:'assessment_persistence_failed'}};
  const view=stockBriefing(row);
- assert.equal(view.status,'unevaluated');assert.match(view.reason,/저장에 실패/);
- assert.deepEqual(view.scores,[['원점수 S',70],['사건 보정 Q','미평가'],['보정 점수 T','미산출']]);
+ assert.equal(view.status,'unevaluated');assert.match(view.reason,/결과를 저장하지 못해/);
+ assert.deepEqual(view.scores,[['기존 점수',70],['사업 소식 보정','평가 없음'],['보정 후 점수','계산하지 않음']]);
 });
 
 
@@ -185,14 +185,14 @@ test('MLG limited positive E=.80 and more than three distinct events remain prod
  const row={symbol:'TEST',strategy:'MLG',qualitative:{status:'evaluated',legacy_a:3,adopted_a:3,legacy_e:.65,adopted_e:.8,score_delta:.9,data_as_of:cutoff,analyzed_at:analyzed,events:Array.from({length:4},(_,i)=>({...event,id:'business-'+i,scoring_basis:'business_event',q:1,mlg_state:'positive'}))}};
  const before=structuredClone(row),view=stockBriefing(row);
  assert.equal(view.status,'evaluated');assert.equal(view.events.length,4);
- assert.deepEqual(view.scores,[['AI 공급','3 → 3'],['사건 E','0.65 → 0.8'],['총점 변화',.9]]);
+ assert.deepEqual(view.scores,[['AI 공급망 점수','3 → 3'],['사업 소식 점수','0.65 → 0.8'],['총점 변화',.9]]);
  assert.deepEqual(row,before);
 });
 test('excluded opinions and donations stay neutral and do not hide an independent business fact',()=>{
  const excluded={...event,id:'opinion',scoring_basis:'analyst_view',scoring_excluded:true,scoring_exclusion_reason:'analyst_view_excluded',q:0,model_q:2,mlg_state:'neutral',model_mlg_state:'positive'};
  const row={symbol:'TEST',strategy:'MLG',qualitative:{status:'cached',legacy_a:3,adopted_a:3,legacy_e:.65,adopted_e:.8,score_delta:.9,data_as_of:cutoff,analyzed_at:analyzed,events:[excluded,{...event,id:'business',reason:'TEST_ONLY independent contract fact',scoring_basis:'business_event',q:1,mlg_state:'positive'}]}};
  const view=stockBriefing(row);
- assert.match(view.summary,/independent contract/);assert.equal(view.events[0].assessment.label,'점수 제외');
+ assert.match(view.summary,/independent contract/);assert.equal(view.events[0].assessment.label,'점수에 반영하지 않음');
  assert.equal(view.events[0].assessment.note,'애널리스트 의견');
  const zero=tenx();Object.assign(zero,{qualitative_adjustment:0,adjusted_score:59});Object.assign(zero.qualitative,{q:0,event:excluded});
  assert.equal(stockBriefing(zero).status,'evaluated');
@@ -225,9 +225,9 @@ test('news impacts are scoped conditional categories and legacy output remains u
 test('failed MLG evaluation discloses only the bounded, published protective E',()=>{
  const row={strategy:'MLG',qualitative:{status:'unevaluated',reason:'insufficient_evidence',legacy_e:.65,retained_risk_e:.35,claim_evidence_complete:false}};
  const view=stockBriefing(row);
- assert.deepEqual(view.scores,[['보호 규칙 적용 E',.35]]);
- assert.match(view.reason,/근거가 부족/);
- assert.match(view.claimCopy,/일부 주장/);
+ assert.deepEqual(view.scores,[['이전 위험을 반영한 점수',.35]]);
+ assert.match(view.reason,/근거를 충분히 확인하지 못해/);
+ assert.match(view.claimCopy,/근거를 확인한 소식만/);
  for(const value of [-.1,.66,null,'0.35',NaN]){
    assert.deepEqual(stockBriefing({...row,qualitative:{...row.qualitative,retained_risk_e:value}}).scores,[]);
  }

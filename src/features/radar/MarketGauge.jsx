@@ -7,12 +7,12 @@ const arc = (start,end) => {
   return `M ${a[0]} ${a[1]} A 138 138 0 0 1 ${b[0]} ${b[1]}`;
 };
 
-export function MarketGauge({score=null,level='계산 불가'}) {
+export function MarketGauge({score=null,level='표시할 점수 없음'}) {
   const displayLevel=({Low:'냉각 구간',High:'과열 구간',Neutral:'중립 구간','Extreme Low':'저점 경보','Extreme High':'고점 경보'})[level]||level;
   const hasScore=Number.isInteger(score)&&score>=0&&score<=100;
   const band=hasScore?Math.min(4,Math.floor(score/20)):null;
   return <div className={`radar-dial${hasScore?'':' is-unavailable'}`} role={hasScore?'meter':undefined}
-    aria-label={`시장 전환 지수 · ${displayLevel} · 확률 아님`} aria-valuemin={0} aria-valuemax={100}
+    aria-label="시장 전환 지수 · 시장 구간을 보여 주는 100점 지표" aria-valuemin={0} aria-valuemax={100}
     aria-valuenow={hasScore?score:undefined} aria-valuetext={hasScore?`${score} /100 · ${displayLevel}`:undefined}>
     <svg viewBox="0 0 360 232" aria-hidden="true">
       {[0,1,2,3,4].map(i=><path key={i} d={arc(i*20+.7,(i+1)*20-.7)} className={`radar-dial-band${band===i?' is-current':''}`} />)}
@@ -26,6 +26,6 @@ export function MarketGauge({score=null,level='계산 불가'}) {
       </g>}
       <text x="180" y="213" textAnchor="middle" className="radar-dial-number">{hasScore?score:'—'}<tspan dx="6" className="radar-dial-denominator">/100</tspan></text>
     </svg>
-    <span className="sr-only">{hasScore?`${score} /100 · ${displayLevel}`:'단일 점수 없음'}</span>
+    <span className="sr-only">{hasScore?`${score} /100 · ${displayLevel}`:displayLevel}</span>
   </div>;
 }

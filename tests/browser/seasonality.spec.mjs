@@ -147,7 +147,7 @@ for (const scenario of ['unavailable','current','failed','expired','malformed'])
     const assertEmptyRadar=async()=>{
       const view=page.locator('.radar-view');await expect(view).toBeVisible();
       await expect(view.locator('.radar-dial-number')).toHaveText('—/100');
-      await expect(view.locator('.radar-headline')).toHaveText('—');
+      await expect(view.locator('.radar-headline')).toHaveText('시장 지수를 표시할 수 없습니다');
       await expect(view.locator('.radar-dial-needle,.radar-headline.is-normal,.lucide-triangle-alert')).toHaveCount(0);
       await expect(view.locator('.radar-observation-panel')).toHaveCount(0);
       await expect(view).not.toContainText(/경보 없음|미계산|갱신 지연|보류|MarketRadar 엔진/);

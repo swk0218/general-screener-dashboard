@@ -109,8 +109,8 @@ test('unavailable packets without native details render missing values without i
       const html=renderToStaticMarkup(createElement(RadarView,{delivery:packet}));
       assert.match(html,/시장 신호 \(Beta\)/);
       if(packet===value){assert.match(html,/<strong>—<\/strong>/);assert.match(html,/03.12 Data/);assert.doesNotMatch(html,/radar-dial-needle|radar-headline is-normal|경보 없음/);}
-      if(packet?.gauge?.mixed_strength===1&&packet.events.bottom===false)assert.match(html,/양방향 조건 강함/);
-      if(packet?.events?.bottom&&packet.events.top)assert.match(html,/양방향 경보 충돌/);
+      if(packet?.gauge?.mixed_strength===1&&packet.events.bottom===false)assert.match(html,/저점·고점 지표가 모두 강/);
+      if(packet?.events?.bottom&&packet.events.top)assert.match(html,/저점·고점 경보 동시 발생/);
     }
   } finally {await server.close();}
 });
@@ -183,7 +183,7 @@ test('dated observation permits numbers but can never impersonate evaluated cont
   assert.equal(validateRadarDelivery(value).gauge.score,43);
   const presentation=radarPresentation(value);
   assert.equal(presentation.displayScore,43);
-  assert.equal(presentation.headline,'점수 전용');
+  assert.equal(presentation.headline,'관측 점수만 표시');
   assert.equal(presentation.eventKind,'unavailable');
   const retained=structuredClone(value);
   Object.assign(retained.observation,{expected_session:'2026-03-13',collection_status:'FAILED_RETAINED_DATED',failure_code:'SOURCE_FETCH_FAILED',last_attempt_at_utc:new Date().toISOString()});
@@ -338,16 +338,16 @@ test('redesigned information hierarchy preserves conflict, stale, missing and ra
     assert.match(html,/aria-valuenow="50"/);
     assert.match(html,/중립 구간<\/strong>/);
     assert.doesNotMatch(html,/DATED_OBSERVATION|MIXED_DIRECTIONAL_CONTEXT|자료 상태 \/ 표시 사유/);
-    assert.match(html,/양방향 조건 강함/);
+    assert.match(html,/저점·고점 지표가 모두 강/);
     assert.match(html,/RSI \(14\)/);
     assert.ok(html.indexOf('시장 전환 지수')<html.indexOf('저점·고점 경보'));
     assert.ok(html.indexOf('>구성 지표</h2>')<html.indexOf('>보조 지표</h2>'));
     assert.match(html,/>보조 지표<\/h2>/);assert.match(html,/>구성 지표<\/h2>/);
     assert.doesNotMatch(html,/시장 보조 지표|시장 전환 구성 지표/);
     assert.doesNotMatch(html,/radar-input-meaning|낮을수록|음수일 때/);
-    assert.match(html,/최근 20일 변동성의 역사적 크기/);
-    assert.match(html,/점수는 확률이 아닙니다/);
-    assert.match(html,/원점수 \/ q90/);assert.match(html,/저점 공포 지표/);
+    assert.match(html,/최근 20거래일 변동성의 과거 순위/);
+    assert.match(html,/시장 구간을 보여 주는 100점 지표/);
+    assert.match(html,/점수 \/ 경보 기준 점수/);assert.match(html,/저점 공포 지표/);
     assert.equal((html.match(/class="radar-threshold-track"/g)||[]).length,2);
     for(const side of ['bottom','top']) {
       assert.ok(html.includes(`aria-valuenow="${mixed.scores[side]}"`));
@@ -355,7 +355,7 @@ test('redesigned information hierarchy preserves conflict, stale, missing and ra
     }
     assert.deepEqual(mixed,before);
     const retainedMixed=renderToStaticMarkup(createElement(RadarView,{delivery:mixed,status:null}));
-    assert.match(retainedMixed,/<summary>기준일 결과/);assert.match(retainedMixed,/양방향 조건 강함/);
+    assert.match(retainedMixed,/<summary>거래일별 관측 기록/);assert.match(retainedMixed,/저점·고점 지표가 모두 강/);
     assert.doesNotMatch(retainedMixed,/radar-dial-needle|radar-headline is-normal|role="alert"/);
     const activeHtml=render(dailyFixture(true,false));
     assert.equal((activeHtml.match(/role="alert"/g)||[]).length,1);
@@ -379,7 +379,7 @@ test('redesigned information hierarchy preserves conflict, stale, missing and ra
     const stale=dailyFixture(true,false);stale.gauge.data_status='DATED_STALE_OBSERVATION';
     stale.observation.expected_session='2026-03-13';stale.observation.latest_session_input_missing=['VIX'];
     const staleHtml=render(stale);assert.doesNotMatch(staleHtml,/role="alert"/);
-    assert.match(staleHtml,/03.12 Data/);assert.match(staleHtml,/기준일 결과/);assert.match(staleHtml,/2026-03-12 · 19 \/100 · 저점 경보/);assert.doesNotMatch(staleHtml,/radar-dial-needle|radar-headline is-normal|경보 없음/);
+    assert.match(staleHtml,/03.12 Data/);assert.match(staleHtml,/거래일별 관측 기록/);assert.match(staleHtml,/2026-03-12 · 19 \/100 · 저점 경보/);assert.doesNotMatch(staleHtml,/radar-dial-needle|radar-headline is-normal|경보 없음/);
     Object.assign(stale.observation,{latest_session_input_missing:[],collection_status:'FAILED_RETAINED_DATED',
       failure_code:'SOURCE_FETCH_FAILED',last_attempt_at_utc:new Date().toISOString()});
     const failedHtml=render(stale);
@@ -407,11 +407,11 @@ test('Overview score uses the Radar contract and preserves invalid, stale, mixed
       assert.deepEqual(v,before);
       assert.match(html,args[0]||args[1]?/radar-headline is-alert/:/radar-headline is-normal/);
       if(!args[0]&&!args[1]&&!args[2])assert.match(html,/중립 구간<\/strong>/);
-      assert.match(html,/지수 자세히/);
-      if(args[2])assert.match(html,/양방향 조건 강함/);
+      assert.match(html,/시장 전환 지수 보기/);
+      if(args[2])assert.match(html,/저점·고점 지표가 모두 강/);
     }
     const both=render(dailyFixture(true,true));
-    assert.match(both,/양방향 경보 충돌/);assert.match(both,/<strong>—<\/strong>/);
+    assert.match(both,/저점·고점 경보 동시 발생/);assert.match(both,/<strong>—<\/strong>/);
     const invalid=dailyFixture(true,false);invalid.scores.bottom=0;
     for(const v of [null,{},invalid,unavailableDailyFixture()]) {
       const html=render(v);assert.doesNotMatch(html,/경보 없음|미계산|lucide-triangle-alert/);
@@ -438,7 +438,7 @@ test('explicit stale engine status dates both entry points without rewriting the
   assert.equal(radarPresentation(packet,{...status,status:'FAILED'},Date.parse('2026-03-13T10:05:00Z')).failed,true);
   assert.equal(radarPresentation(packet,null).notice,null);
   const retained=radarPresentation(packet,null);
-  assert.equal(retained.displayScore,null);assert.equal(retained.headline,'—');assert.equal(retained.eventKind,'unavailable');
+  assert.equal(retained.displayScore,null);assert.equal(retained.headline,'시장 지수를 표시할 수 없습니다');assert.equal(retained.eventKind,'unavailable');
   assert.equal(retained.data.gauge.score,50);assert.equal(retained.data.session,'2026-03-12');
   status.status='STALE';
   const server=await createRadarTestServer();
@@ -525,7 +525,7 @@ test('authenticated retained failure keeps its complete dated result without new
     const {RadarSummary}=await server.ssrLoadModule('/src/features/radar/RadarSummary.jsx');
     const mixed=dailyFixture(false,false,true);Object.assign(mixed.observation,packet.observation);mixed.gauge.data_status='DATED_STALE_OBSERVATION';
     const summary=renderToStaticMarkup(createElement(RadarSummary,{delivery:mixed,status}));
-    assert.match(summary,/양방향 조건 강함/);assert.match(summary,/>50<\/strong>/);
+    assert.match(summary,/저점·고점 지표가 모두 강/);assert.match(summary,/>50<\/strong>/);
 
   }finally{await server.close();}
   assert.deepEqual(packet,before);
@@ -600,7 +600,7 @@ test('verified prior-session computation remains visible while newer session inp
     }
     const mixed=dailyFixture(false,false,true);
     const html=renderToStaticMarkup(createElement(RadarSummary,{delivery:mixed,status}));
-    assert.match(html,/>50<\/strong>/);assert.match(html,/양방향 조건 강함/);
+    assert.match(html,/>50<\/strong>/);assert.match(html,/저점·고점 지표가 모두 강/);
   }finally{await server.close();}
   assert.deepEqual({packet,status},before);
 });
@@ -691,13 +691,13 @@ test('one source-date badge omits the visible year and never substitutes refresh
       const html=renderToStaticMarkup(createElement(RadarUpdate,{basisDate:`${year}-11-02`,date:'2026-11-04',note:'갱신 확인 대기'}));
       assert.match(html,/>11\.02 Data<\/time>/);
       assert.match(html,new RegExp(`dateTime="${year}-11-02"`));
-      assert.match(html,new RegExp(`title="자료 기준일 ${year}-11-02"`));
+      assert.match(html,new RegExp(`title="미국 거래일 ${year}-11-02"`));
       assert.equal((html.match(/<time /g)||[]).length,1);
       assert.doesNotMatch(html,/Updated|2026\.11|2025\.11|갱신 확인|radar-refresh|radar-freshness-note/);
     }
     for(const props of [{date:'2026-11-04'},{basisDate:'2026-02-30',date:'2026-11-04'},{basisDate:'invalid'}]){
       const html=renderToStaticMarkup(createElement(RadarUpdate,props));
-      assert.match(html,/기준일 확인 불가/);assert.doesNotMatch(html,/<time|Updated|Data/);
+      assert.match(html,/class="radar-updated"/);assert.doesNotMatch(html,/<time|Updated|Data/);
     }
     const legacy=renderToStaticMarkup(createElement(RadarUpdate,{sourceDate:'2026-11-02',date:'2026-11-04'}));
     assert.match(legacy,/>11\.02 Data<\/time>/);assert.doesNotMatch(legacy,/11\.04/);

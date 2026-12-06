@@ -59,17 +59,17 @@ function BriefingCard({ headline, paragraphs = [], date, actions, children, rece
   return <section className="daily-briefing dashboard-panel" aria-labelledby="daily-briefing-title">
     <header>
       <div className="ai-section-heading"><h2 id="daily-briefing-title">{recent ? '최근 브리핑' : '오늘의 브리핑'}</h2>{aiAvailable && <AIBadge available />}</div>
-      {basis && <UpdateBadge date={basis} />}
+      {basis && <UpdateBadge date={basis} meaning="브리핑 작성일" />}
     </header>
     <div className="daily-briefing-body">
-      <h3 className="daily-briefing-conclusion">{headline}</h3>
+      <h3 className="daily-briefing-conclusion">{headline.replace(/[.!]$/, '')}</h3>
       {paragraphs.filter(text => text !== headline).map((text, index) =>
         <p className="daily-briefing-reason" key={index}>{text}</p>)}
     </div>
     {(actions || children) && <SectionFooter actions={
       <div className="daily-briefing-controls">
         {actions && <div className="daily-briefing-actions">{actions}</div>}
-        {children && <SectionDisclosure title="판단 근거" className="daily-briefing-evidence">
+        {children && <SectionDisclosure title="브리핑 근거" className="daily-briefing-evidence">
           <div className="daily-briefing-evidence-body">{children}</div>
         </SectionDisclosure>}
       </div>
@@ -89,16 +89,16 @@ function ReportEvidence({ report, cited }) {
         if (!facts.length) return null;
         return <section key={source.strategy} aria-label={NAMES[source.strategy] + ' 근거'}>
           <h4>{NAMES[source.strategy]}</h4>
-          <p className="daily-briefing-meta">자료 기준 <Clock value={source.as_of} />
-            {source.strategy === 'RADAR' && <> · 미국 거래일 {source.trading_date}</>}
-            {source.quality === 'limited' && ' · 확인 범위 제한'}</p>
           <ul>{facts.map(fact => <li key={fact.id}>{fact.text}
             {fact.url && <> · <a href={fact.url} target="_blank" rel="noopener noreferrer">원문 보기</a></>}
           </li>)}</ul>
+          <p className="daily-briefing-meta">자료 기준 시각 <Clock value={source.as_of} />
+            {source.strategy === 'RADAR' && <> · 미국 거래일 {source.trading_date}</>}
+            {source.quality === 'limited' && ' · 일부 자료를 참고했습니다.'}</p>
         </section>;
       })}
     </div>
-    <p className="daily-briefing-meta">자료를 본 시각 <Clock value={report.data_as_of} /> · AI 작성 <Clock value={report.generated_at} /></p>
+    <p className="daily-briefing-meta">분석 기준 시각 <Clock value={report.data_as_of} /> · 브리핑 작성 시각 <Clock value={report.generated_at} /></p>
   </>;
 }
 
@@ -125,7 +125,8 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
       document.removeEventListener('visibilitychange', update);
     };
   }, [report]);
-  if (!report) return null;
+  if (!report) return <BriefingCard headline="오늘의 브리핑이 아직 없습니다"
+    actions={<SectionAction onClick={onRadar}>시장 흐름 보기</SectionAction>} />;
   const action = report.action;
   const cited = report.evidence.filter(fact => action.evidence_ids.includes(fact.id));
   const future = now < Date.parse(report.generated_at) - 5000;
@@ -134,8 +135,8 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
       && now >= Date.parse(source.valid_until) && cited.some(row => row.strategy === source.strategy));
   if (future || report.status === 'fallback') {
     return <BriefingCard
-      headline="브리핑을 확인할 수 없습니다"
-      paragraphs={['시장 흐름과 상위 종목은 계속 볼 수 있습니다.']}
+      headline={future || report.reason === 'insufficient_current_context'
+        ? '오늘의 브리핑이 아직 없습니다' : '오늘의 브리핑을 만들지 못했습니다'}
       actions={<SectionAction onClick={onRadar}>시장 흐름 보기</SectionAction>}
     />;
   }
@@ -149,7 +150,7 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
     </SectionAction>)
     : marketSources && <SectionAction onClick={onRadar}>뉴스와 시장 흐름 보기</SectionAction>;
   return <BriefingCard headline={action.headline} paragraphs={briefingParagraphs(action)}
-    date={report.data_as_of} actions={actions} recent={recent} aiAvailable>
+    date={report.generated_at} actions={actions} recent={recent} aiAvailable>
     <ReportEvidence report={report} cited={cited} />
   </BriefingCard>;
 }

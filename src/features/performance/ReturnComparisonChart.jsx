@@ -54,13 +54,13 @@ export function ReturnComparisonChart({ points = [], strategy, benchmark = "QQQ"
   }, [points, width]);
 
   if (!chart.sorted.length) {
-    return <div className="return-chart-empty">이 기간은 완전한 실행 단위 역산값이 아직 없습니다.</div>;
+    return <div className="return-chart-empty">{horizon.replace("D", "거래일")} 수익률 기록이 없습니다.</div>;
   }
 
   return (
     <figure ref={containerRef} className="return-chart" aria-labelledby={titleId}>
       <figcaption>
-        <span id={titleId}>추천일별 {horizon} 보유 수익률</span>
+        <span id={titleId}>추천일별 {horizon.replace("D", "거래일")} 수익률</span>
       </figcaption>
       <div className="return-chart-legend" aria-hidden="true">
         <span><i className="is-strategy" />{strategy}</span>

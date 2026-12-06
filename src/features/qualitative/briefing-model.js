@@ -9,16 +9,16 @@ export function safeSourceUrl(value) {
   try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password ? url.href : null; } catch { return null; }
 }
 export const STATUS_COPY = Object.freeze({
-  disabled:'분석 꺼짐', ready:'분석 완료', evaluated:'분석 완료', cached:'저장된 분석',
-  fallback:'기존 판정 사용', unevaluated:'미평가', unavailable:'분석 불가', uncertain:'판정 보류',
-  stale:'이전 자료', invalid:'분석 자료 확인 필요',
+  disabled:'AI 해설 꺼짐', ready:'검토 완료', evaluated:'검토 완료', cached:'저장된 검토 결과',
+  fallback:'기존 점수 사용', unevaluated:'점수 반영 없음', unavailable:'AI 해설 없음', uncertain:'점수 반영 없음',
+  stale:'이전 기록', invalid:'AI 해설 표시 불가',
 });
 const COLLECTION_SCOPE_COPY = Object.freeze({
-  fmp_stock_news_first_page:'FMP 뉴스 첫 페이지 중 시점 조건을 충족한 후보 범위',
-  unverified_candidate_set:'선택 근거 범위 · 전체 사건 수집 미확인',
+  fmp_stock_news_first_page:'FMP 뉴스 첫 페이지에서 기준 시각에 맞는 소식을 살펴봤습니다.',
+  unverified_candidate_set:'확인한 사업 소식의 범위에서 평가했습니다.',
 });
 const unavailable = () => ({status:'invalid',label:STATUS_COPY.invalid,
-  reason:'정성 분석 자료를 확인할 수 없습니다. 수치 결과는 기존 기준으로 표시합니다.',events:[],scores:[]});
+  reason:'AI가 검토한 내용을 표시할 수 없습니다.',events:[],scores:[]});
 export function publicationDisplay(source, cutoff) {
   if(!source || !timestamp(cutoff))return null;
   const raw=source.published_at, meta=source.publication_time;
@@ -51,7 +51,7 @@ function collectionCopy(summary) {
   if(uncertain!==undefined&&(!Number.isSafeInteger(uncertain)||uncertain<0||uncertain>summary.excluded_count))return null;
   const context=summary.boundary_context_count;
   if(context!==undefined&&(!Number.isSafeInteger(context)||context<0||context>summary.admitted_count))return null;
-  return `수집 ${summary.raw_count}건 · ${context>0?'검토 후보':'시점 조건 채택'} ${summary.admitted_count}건${context>0?` · 90일 경계 문맥 ${context}건`:''} · 제외 ${summary.excluded_count}건${uncertain>0?` · 발행 시각 경계 미확정 ${uncertain}건`:''}${summary.pagination_may_continue?' · 다음 페이지 후보가 더 있을 수 있음':''}`;
+  return `수집 ${summary.raw_count}건 · ${context>0?'검토 후보':'검토한 소식'} ${summary.admitted_count}건${context>0?` · 90일 경계에 걸린 소식 ${context}건`:''} · 제외 ${summary.excluded_count}건${uncertain>0?` · 발행 시각 불확실 ${uncertain}건`:''}${summary.pagination_may_continue?' · 다음 페이지 후보가 더 있을 수 있음':''}`;
 }
 function stockEvent(event, cutoff, symbol, strategy) {
   const publication=publicationDisplay(event,cutoff),assessment=eventAssessment(event,strategy);
@@ -60,19 +60,19 @@ function stockEvent(event, cutoff, symbol, strategy) {
   return {id:event.id,summary:text(event.reason),assessment,...publication,sources:[{url:safeSourceUrl(event.source_url),label:'원문',quote:text(event.quote)}]};
 }
 const FAILURE_REASONS = Object.freeze({
-  insufficient_evidence: '확인된 근거가 부족해 이번 정성 평가를 보류했습니다.',
-  not_evaluated: '정성 평가를 수행하지 않았습니다.',
-  assessment_persistence_failed: '정성 결과 저장에 실패해 미평가로 유지합니다.',
-  incomplete_collection: '뉴스 수집 범위가 불완전해 정성 점수 반영을 보류했습니다.',
-  configuration_missing: '정성 분석 설정을 확인할 수 없습니다.',
-  readiness_or_evidence_blocked: '자금·근거 확인이 끝나지 않아 정성 점수 반영을 보류했습니다.',
-  provider_or_contract_failure: '정성 분석 결과를 확인하지 못했습니다.',
-  provider_timeout: '정성 분석 응답 시간이 초과되어 점수 반영을 보류했습니다.',
-  provider_http_error: '정성 분석 서비스의 응답을 받지 못해 점수 반영을 보류했습니다.',
-  stale_event: '사건의 유효 시점을 확인할 수 없어 점수 반영을 보류했습니다.',
-  unbound_evidence: '사건과 원문 근거의 연결을 확인할 수 없어 점수 반영을 보류했습니다.',
-  evaluation_unavailable: '정성 평가 결과를 확인하지 못했습니다.',
-  operating_window_closed: '이번 실행의 정성 분석 시간이 지나 평가를 보류했습니다.',
+  insufficient_evidence: '근거를 충분히 확인하지 못해 이번에는 기존 점수를 사용했습니다.',
+  not_evaluated: '이 회차는 기존 점수로 선정했습니다.',
+  assessment_persistence_failed: 'AI 검토 결과를 저장하지 못해 기존 점수를 사용했습니다.',
+  incomplete_collection: '사업 소식을 충분히 모으지 못해 기존 점수를 사용했습니다.',
+  configuration_missing: '이 회차는 기존 점수로 선정했습니다.',
+  readiness_or_evidence_blocked: '이 회차는 기존 점수로 선정했습니다.',
+  provider_or_contract_failure: 'AI가 검토한 결과를 받지 못했습니다.',
+  provider_timeout: '시간 안에 AI 검토 결과를 받지 못해 기존 점수를 사용했습니다.',
+  provider_http_error: 'AI 검토 결과를 받지 못해 기존 점수를 사용했습니다.',
+  stale_event: '사업 소식의 시점을 확인하지 못해 기존 점수를 사용했습니다.',
+  unbound_evidence: '사업 소식의 원문 근거를 확인하지 못해 기존 점수를 사용했습니다.',
+  evaluation_unavailable: '이 회차에는 AI 검토 결과가 없습니다.',
+  operating_window_closed: '정해진 시간 안에 AI 검토를 마치지 못했습니다.',
 });
 
 export function stockBriefing(recommendation) {
@@ -82,18 +82,18 @@ export function stockBriefing(recommendation) {
   const failure=['fallback','unevaluated','unavailable','uncertain','stale','invalid'].includes(q.status);
   const reason=Object.hasOwn(FAILURE_REASONS,q.reason)?FAILURE_REASONS[q.reason]:failure?FAILURE_REASONS.evaluation_unavailable:text(q.reason);
   const base={status:q.status,label:STATUS_COPY[q.status],reason,events:[],scores:[],dataAsOf:timestamp(q.data_as_of)?q.data_as_of:null,analyzedAt:timestamp(q.analyzed_at)?q.analyzed_at:null};
-  if(q.claim_evidence_complete===false)base.claimCopy='일부 주장의 근거를 확인하지 못해 해당 주장을 점수에 반영하지 않았습니다.';
+  if(q.claim_evidence_complete===false)base.claimCopy='근거를 확인한 소식만 점수에 반영했습니다.';
   if(recommendation.strategy==='MLG'&&q.status==='unevaluated'
     &&finite(q.legacy_e)&&finite(q.retained_risk_e)&&q.retained_risk_e>=0
     &&q.retained_risk_e<=q.legacy_e&&q.legacy_e<=1){
-    base.scores=[['보호 규칙 적용 E',q.retained_risk_e]];
+    base.scores=[['이전 위험을 반영한 점수',q.retained_risk_e]];
   }
-  if(q.legacy_risk_retained===true&&Number.isSafeInteger(q.legacy_observation_count)&&q.legacy_observation_count>0&&q.legacy_observation_count<=2000)base.legacyCopy=`과거 위험 관찰 ${q.legacy_observation_count}건 유지 · 해소 검토 필요`;
+  if(q.legacy_risk_retained===true&&Number.isSafeInteger(q.legacy_observation_count)&&q.legacy_observation_count>0&&q.legacy_observation_count<=2000)base.legacyCopy=`이전에 기록한 위험 ${q.legacy_observation_count}건을 이번에도 반영했습니다.`;
   if(['evaluated','cached','unevaluated'].includes(q.status)&&Object.hasOwn(COLLECTION_SCOPE_COPY,q.collection_scope))base.scopeCopy=COLLECTION_SCOPE_COPY[q.collection_scope];
   if(['evaluated','cached','unevaluated'].includes(q.status)&&q.collection_scope==='fmp_stock_news_first_page')base.collectionCopy=collectionCopy(q.collection_summary);
   if(q.status==='unevaluated'&&recommendation.strategy==='TENX'&&finite(recommendation.quantitative_score)&&recommendation.ranking_basis==='quantitative_score'){
-    base.scores=[['원점수 S',recommendation.quantitative_score],['사건 보정 Q','미평가'],['보정 점수 T','미산출']];
-    base.rankingCopy='이번 전체 순위는 원점수 기준 · 정성 평가는 보류';
+    base.scores=[['기존 점수',recommendation.quantitative_score],['사업 소식 보정','평가 없음'],['보정 후 점수','계산하지 않음']];
+    base.rankingCopy='이번 선정 순위는 기존 점수로 정했습니다.';
   }
   if(['disabled','fallback','unevaluated','unavailable','uncertain','stale'].includes(q.status))return base;
   if(!base.dataAsOf || !base.analyzedAt || Date.parse(base.analyzedAt)<Date.parse(base.dataAsOf)) return unavailable();
@@ -105,17 +105,17 @@ export function stockBriefing(recommendation) {
     const event=q.event?stockEvent(q.event,base.dataAsOf,recommendation.symbol,'TENX'):null;
     if((q.event&&!event)||(adjustment!==0&&(!event||event.assessment.excluded))
       ||(q.event?.q!==undefined&&q.event.q!==adjustment))return unavailable();
-    base.scores=[['원점수 S',s],['사건 보정 Q',adjustment],['보정 점수 T',t]];
-    base.rankingCopy=recommendation.ranking_basis==='adjusted_score'?'이번 순위는 보정 점수 기준':'이번 순위는 원점수 기준 · 보정은 참고값';
+    base.scores=[['기존 점수',s],['사업 소식 보정',adjustment],['보정 후 점수',t]];
+    base.rankingCopy=recommendation.ranking_basis==='adjusted_score'?'이번 순위에는 보정한 점수를 사용했습니다.':'이번 순위는 기존 점수를 사용했고 보정값은 참고용입니다.';
     base.events=event?[event]:[];
-    base.summary=event?.summary||base.reason||'평가된 후보에서 반영할 사건 없음';
+    base.summary=event?.summary||base.reason||'확인한 뉴스에서 점수에 반영할 사업 소식이 없었습니다.';
     if(q.assessment_method==='verified_empty_candidate_set') {
       if(adjustment!==0||event||q.model!=='not_used'
         ||q.coverage?.scope!=='fmp_stock_news_first_page'
         ||q.coverage?.claim!=='retrieved_candidate_set_only')return unavailable();
-      base.label='후보 확인 · 모델 미사용';
-      base.summary='확인한 FMP 뉴스 후보 없음';
-      base.coverageCopy='FMP 뉴스 첫 페이지에서 수집된 후보 범위에 한정합니다.';
+      base.label='반영할 사업 소식 없음';
+      base.summary='살펴본 FMP 뉴스에서 해당하는 소식을 찾지 못했습니다.';
+      base.coverageCopy='FMP 뉴스 첫 페이지를 살펴봤습니다.';
       base.summary+=` · ${base.coverageCopy}`;
     }
   } else if(recommendation.strategy === 'MLG') {
@@ -124,7 +124,7 @@ export function stockBriefing(recommendation) {
     const events=q.events.map(e=>stockEvent(e,base.dataAsOf,recommendation.symbol,'MLG'));
     if(events.some(e=>!e)||new Set(events.map(e=>e.id)).size!==events.length)return unavailable();
     if(!finite(q.score_delta)||Math.abs(q.score_delta-(6*(q.adopted_e-q.legacy_e)+(q.adopted_a-q.legacy_a)))>1e-8)return unavailable();
-    base.scores=[['AI 공급',`${q.legacy_a} → ${q.adopted_a}`],['사건 E',`${q.legacy_e} → ${q.adopted_e}`],['총점 변화',q.score_delta]];
+    base.scores=[['AI 공급망 점수',`${q.legacy_a} → ${q.adopted_a}`],['사업 소식 점수',`${q.legacy_e} → ${q.adopted_e}`],['총점 변화',q.score_delta]];
     base.events=events;
     if(q.ai_evidence != null) {
       const evidence=q.ai_evidence;
@@ -134,11 +134,11 @@ export function stockBriefing(recommendation) {
         ||!safeSourceUrl(evidence.source_url)||!publication
         ||(q.ai_supply==='eligible'&&(!Object.hasOwn(roles,evidence.role)||q.adopted_a!==3))
         ||(q.ai_supply==='ineligible'&&q.adopted_a!==0))return unavailable();
-      const summary=q.ai_supply==='eligible'?`AI 사업 판단 · ${roles[evidence.role]}`:'AI 사업 판단 · 공급 가점 제외 근거 확인';
+      const summary=q.ai_supply==='eligible'?`AI 사업 판단 · ${roles[evidence.role]}`:'확인한 AI 공급 사업에는 가점을 반영하지 않았습니다.';
       base.aiEvidence={id:'ai-supply',summary,...publication,sources:[{url:safeSourceUrl(evidence.source_url),label:'사업 근거 원문'}]};
     }
     base.summary=events.find(e=>!e.assessment.excluded)?.summary||base.aiEvidence?.summary
-      ||(events.length?'확인한 의견·기부 등은 사건 가감점에서 제외':base.reason||'기존 산식으로 정성 판단 반영');
+      ||(events.length?'애널리스트 의견이나 기부는 사업 소식 점수에 반영하지 않았습니다.':base.reason||'이 회차에는 기존 평가 기준을 적용했습니다.');
   } else return unavailable();
   return base;
 }
@@ -215,7 +215,7 @@ export function radarBriefing(value, now=Date.now()) {
   const notes=[],relabel=!['disabled','unavailable'].includes(value.status);
   if(base.searchComplete===false){
     if(relabel)base.label=value.status==='cached'?'저장된 일부 근거 · 검색 검토 미완료':'일부 근거 확인 · 검색 검토 미완료';
-    notes.push('제한된 후보의 검색 검토가 미완료입니다.');
+    notes.push('뉴스 검색을 마치지 못했습니다.');
   } else if(base.otherCandidatesUnverified){
     if(relabel)base.label=value.status==='cached'?'저장된 뉴스 · 일부 후보 미확인':'확인된 뉴스 · 일부 후보 미확인';
   } else if(base.originalDocumentsNotAllVerified&&relabel){
@@ -223,10 +223,10 @@ export function radarBriefing(value, now=Date.now()) {
   } else if(base.searchComplete===null&&relabel){
     base.label='검색 완료 여부 미기록';
   }
-  if(base.searchComplete===null&&relabel)notes.push('검색 검토 완료 여부는 미기록입니다.');
-  if(base.otherCandidatesUnverified)notes.push('다른 후보의 근거는 독립 검증되지 않았을 수 있습니다.');
+  if(base.searchComplete===null&&relabel)notes.push('검색을 마쳤는지 확인할 기록이 없습니다.');
+  if(base.otherCandidatesUnverified)notes.push('일부 뉴스 후보는 원문을 따로 확인하지 못했을 수 있습니다.');
   if(base.originalDocumentsNotAllVerified)
-    notes.push('일부 출처는 검색 API 참조로, 원문의 인용과 발행 시각은 독립 검증되지 않았습니다.');
+    notes.push('일부 링크는 검색 결과에서 확인했습니다.');
   if(notes.length)base.coverageCopy=notes.join(' ');
   if(['disabled','unavailable'].includes(value.status))return value.events.length?unavailable():base;
   if(!base.dataAsOf||!base.analyzedAt||Date.parse(base.analyzedAt)<Date.parse(base.dataAsOf)
@@ -255,7 +255,7 @@ export function radarBriefing(value, now=Date.now()) {
       publishedAt:event.published_at,sources});
   }
   if(base.events.some(event=>event.sources.some(source=>source.sourceVerification==='legacyunknown')))
-    base.coverageCopy=[base.coverageCopy,'일부 출처의 원문·발행 시각 검증 범위는 미기록입니다.'].filter(Boolean).join(' ');
+    base.coverageCopy=[base.coverageCopy,'일부 출처는 원문과 발행 시각을 확인한 기록이 없습니다.'].filter(Boolean).join(' ');
   if(now-Date.parse(sourceCutoff)>24*60*60*1000){base.status='stale';base.label=STATUS_COPY.stale;base.emptyResultVerified=false;}
   if(value.status==='cached'){
     if(!timestamp(value.cached_analyzed_at)||Date.parse(value.cached_analyzed_at)<Date.parse(sourceCutoff)
