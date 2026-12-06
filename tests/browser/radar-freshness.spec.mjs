@@ -21,12 +21,12 @@ const feed=encryptRadar(dailyFixture());
 
 async function expectDataDate(scope,basis='2026-03-12') {
   const header=scope.locator('.radar-updated');
-  await expect(header).toHaveText(basis?`${basis.slice(5).replace('-','.')} Data`:'기준일 확인 불가');
+  await expect(header).toHaveText(basis?`${basis.slice(5).replace('-','.')} Data`:'');
   await expect(header.locator('time')).toHaveCount(basis?1:0);
   await expect(header.locator('.radar-refresh-date,.radar-refresh-unverified,.radar-freshness-note')).toHaveCount(0);
   if(basis){
     await expect(header.locator('time')).toHaveAttribute('datetime',basis);
-    await expect(header.locator('time')).toHaveAttribute('title',`자료 기준일 ${basis}`);
+    await expect(header.locator('time')).toHaveAttribute('title',`미국 거래일 ${basis}`);
     await expect(header.locator('[role=group]')).toHaveAccessibleName('관측 기준일');
   }
 }
@@ -47,20 +47,20 @@ for(const scenario of ['explicit-stale','status-missing']) {
     await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();
     const summary=page.locator('.overview-radar');await expect(summary).toBeVisible();
     await expect(summary.locator('.overview-radar-score strong')).toHaveText('—');
-    await expect(summary.locator('.radar-headline')).toHaveText('—');
+    await expect(summary.locator('.radar-headline')).toHaveText('시장 지수를 표시할 수 없습니다');
     await expectDataDate(summary);
     await page.clock.setSystemTime(new Date('2026-03-13T14:40:01Z'));
     await page.clock.fastForward(60001);
-    await expect(summary.locator('.radar-headline')).toHaveText('—');
+    await expect(summary.locator('.radar-headline')).toHaveText('시장 지수를 표시할 수 없습니다');
     await expect(summary.locator('.overview-radar-score strong')).toHaveText('—');
     await expect(summary.locator('[role=status]')).toHaveCount(0);
     await expect(summary.locator('.lucide-triangle-alert')).toHaveCount(0);
     await expect(summary.locator('.lucide-bell-off')).toHaveCount(0);
     await summary.screenshot({path:testInfo.outputPath(`summary-${scenario}.png`)});
     await expect(summary.locator('.is-alert')).toHaveCount(0);
-    await summary.getByText('지수 자세히',{exact:true}).click();
+    await summary.getByText('시장 전환 지수 보기',{exact:true}).click();
     const detail=page.locator('.radar-view');await expect(detail).toBeVisible();
-    await expect(detail.locator('.radar-headline')).toHaveText('—');
+    await expect(detail.locator('.radar-headline')).toHaveText('시장 지수를 표시할 수 없습니다');
     await expect(detail.locator('.radar-dial-needle,.radar-headline.is-normal,.lucide-bell-off')).toHaveCount(0);
     await expect(detail.locator('.radar-gauge [role=status]')).toHaveCount(0);
     await expectDataDate(detail);
@@ -70,24 +70,24 @@ for(const scenario of ['explicit-stale','status-missing']) {
     await expect(detail.locator('[role=alert]')).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await detail.screenshot({path:testInfo.outputPath(`radar-${scenario}.png`)});
-    await detail.getByText('기준일 결과',{exact:true}).click();
-    await expect(detail.locator('details[open]')).toContainText('원점수 / q90');
+    await detail.getByText('거래일별 관측 기록',{exact:true}).click();
+    await expect(detail.locator('details[open]')).toContainText('경보 기준 점수(q90)');
     await expect(detail.locator('details[open]')).toContainText('2026-03-12 · 50 /100');
     await detail.locator('details[open]').screenshot({path:testInfo.outputPath(`retained-${scenario}.png`)});
-    await detail.getByText('기준일 결과',{exact:true}).click();
+    await detail.getByText('거래일별 관측 기록',{exact:true}).click();
     await expect(detail.locator('details[open]')).toHaveCount(0);
-    await detail.getByText('기준일 지표·출처',{exact:true}).click();
+    await detail.getByText('지표 수치와 출처',{exact:true}).click();
     await expect(detail.locator('details[open]')).toContainText('TEST_ONLY');
-    await expect(detail.locator('details[open]')).toContainText('표시 전 값 16 연율 %');
-    await expect(detail.locator('details[open]')).toContainText('수신 03. 13. 19:00 KST');
-    await expect(detail.locator('.radar-result-clocks dt')).toHaveText(['입력 등록','모델 계산','화면 빌드','최초 게시']);
-    await expect(detail.locator('.radar-result-clocks time')).toHaveCount(scenario==='status-missing'?2:4);
+    await expect(detail.locator('details[open]')).toContainText('원래 수치 16 연율 %');
+    await expect(detail.locator('details[open]')).toContainText('받은 시각 03. 13. 19:00 KST');
+    await expect(detail.locator('.radar-result-clocks dt')).toHaveText(['자료를 받은 시각','지수를 계산한 시각','처음 게시한 시각']);
+    await expect(detail.locator('.radar-result-clocks time')).toHaveCount(scenario==='status-missing'?2:3);
     if(scenario!=='status-missing')await expect(detail.locator('.radar-result-clocks time').last()).toHaveAttribute('datetime','2026-03-13T10:04:00Z');
     await detail.locator('details[open]').screenshot({path:testInfo.outputPath(`provenance-${scenario}.png`)});
-    await detail.getByText('기준일 지표·출처',{exact:true}).click();
+    await detail.getByText('지표 수치와 출처',{exact:true}).click();
     const readsBefore=feedReads;
     await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});
-    await expect(detail.locator('.radar-headline')).toHaveText('—');
+    await expect(detail.locator('.radar-headline')).toHaveText('시장 지수를 표시할 수 없습니다');
     await expect(detail.locator('.radar-dial-needle,.radar-headline.is-normal,.lucide-bell-off')).toHaveCount(0);
     expect(feedReads).toBe(readsBefore);
     await page.locator('button[aria-label="스크리너 잠금"]:visible').first().click();
@@ -126,18 +126,18 @@ for(const scenario of ['bottom','top','both','mixed','score-only','invalid']) {
     await expect(summary.locator('.radar-event-label .lucide-triangle-alert')).toHaveCount(issued?1:0);
     if(scenario==='score-only'||scenario==='invalid')await expect(summary.locator('.radar-event-label')).toHaveCount(0);
     await expectDataDate(summary,scenario==='invalid'?null:'2026-03-12');
-    await summary.getByText('지수 자세히',{exact:true}).click();
+    await summary.getByText('시장 전환 지수 보기',{exact:true}).click();
     const detail=page.locator('.radar-view');await expect(detail).toBeVisible();
     await expect(detail.locator('.radar-dial-number')).toHaveText(`${score}/100`);
     await expect(detail.locator('[role=alert]')).toHaveCount(scenario==='both'?2:issued?1:0);
-    if(scenario==='score-only')await expect(detail.locator('.radar-headline')).toHaveText('점수 전용');
+    if(scenario==='score-only')await expect(detail.locator('.radar-headline')).toHaveText('관측 점수만 표시');
     if(scenario==='score-only'||scenario==='invalid') {
       await expect(detail.locator('.radar-alert-outcome strong')).toHaveText(['—','—']);
       await expect(detail.locator('.lucide-bell-off,.lucide-triangle-alert')).toHaveCount(0);
       await expect(detail).not.toContainText('경보 없음');
     }
     if(scenario==='both'||scenario==='invalid')await expect(detail.locator('.radar-dial-needle')).toHaveCount(0);
-    if(scenario==='mixed')await expect(detail.locator('.radar-mixed')).toHaveText('양방향 조건 강함');
+    if(scenario==='mixed')await expect(detail.locator('.radar-mixed')).toHaveText('저점·고점 지표가 모두 강합니다.');
     await expect(detail).not.toContainText(/갱신 지연|미확보|미계산|보류|S&P500/);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:testInfo.outputPath(`radar-${scenario}-viewport.png`)});
@@ -146,7 +146,7 @@ for(const scenario of ['bottom','top','both','mixed','score-only','invalid']) {
       await page.clock.setSystemTime(new Date('2026-03-13T14:40:01Z'));await page.clock.fastForward(60001);
       await expect(detail.locator('.radar-dial-number')).toHaveText(`${score}/100`);
       await expect(detail.locator('[role=alert]')).toHaveCount(scenario==='both'?2:issued?1:0);
-      if(scenario==='mixed')await expect(detail.locator('.radar-mixed')).toHaveText('양방향 조건 강함');
+      if(scenario==='mixed')await expect(detail.locator('.radar-mixed')).toHaveText('저점·고점 지표가 모두 강합니다.');
       await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});
       await expect(detail.locator('.radar-dial-number')).toHaveText(`${score}/100`);
       await expectDataDate(detail);
@@ -190,7 +190,7 @@ for(const scenario of ['retained-failure','failed-receipt','awaiting-inputs','aw
     await expect.poll(()=>feedReads).toBe(['retained-failure','failed-receipt','awaiting-inputs','awaiting-inputs-receipt'].includes(scenario)||downgrade?1:2);
     await expect.poll(()=>statusReads).toBe(downgrade?2:feedReads);
     await expectDataDate(summary,scenario==='persistent-mismatch'||downgrade?null:'2026-03-12');
-    await summary.getByText('지수 자세히',{exact:true}).click();
+    await summary.getByText('시장 전환 지수 보기',{exact:true}).click();
     const detail=page.locator('.radar-view');await expect(detail.locator('.radar-dial-number')).toHaveText(`${score}/100`);
     if(downgrade){
       await expect(summary.locator('.radar-event-label')).toHaveCount(0);
@@ -203,7 +203,7 @@ for(const scenario of ['retained-failure','failed-receipt','awaiting-inputs','aw
       await expect(detail.locator('.radar-threshold-track')).toHaveCount(2);
       await expect(detail.locator('.radar-alert-outcome strong')).toHaveText(['경보 발생','경보 없음']);
       await expect(detail.locator('.radar-card-value strong')).not.toHaveText(Array(8).fill('—'));
-      await detail.getByText('신호 상세',{exact:true}).click();
+      await detail.getByText('경보 기준과 기록',{exact:true}).click();
       await expect(detail.locator('details[open]')).toContainText('유지 중');
       await expect(detail).not.toContainText(/갱신 실패|갱신 지연|SOURCE_FETCH_FAILED/);
     }
@@ -229,10 +229,10 @@ for(const updateCase of ['refresh','legacy','unconfirmed','invalid-binding']) te
   const summary=page.locator('.overview-radar');
   const basis=updateCase==='invalid-binding'?null:'2026-03-12';
   await expectDataDate(summary,basis);
-  await summary.getByText('지수 자세히',{exact:true}).click();
+  await summary.getByText('시장 전환 지수 보기',{exact:true}).click();
   await expectDataDate(page.locator('.radar-view'),basis);
   if(updateCase!=='invalid-binding'){
-    await page.locator('.radar-view').getByText('신호 상세',{exact:true}).click();
+    await page.locator('.radar-view').getByText('경보 기준과 기록',{exact:true}).click();
     await expect(page.locator('details[open]')).toContainText('2026-03-12 · 50 /100');
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

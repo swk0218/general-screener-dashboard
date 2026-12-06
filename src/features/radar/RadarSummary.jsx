@@ -11,7 +11,7 @@ export function RadarUpdate({sourceDate=null,basisDate=null}) {
     &&Number.isFinite(Date.parse(`${basis}T00:00:00Z`))
     &&new Date(`${basis}T00:00:00Z`).toISOString().slice(0,10)===basis;
   return <span className="radar-updated">
-    {valid?<span className="radar-basis-date" role="group" aria-label="관측 기준일"><UpdateBadge date={basis} suffix="Data" className="radar-data-date" /></span>:<span className="radar-basis-date">기준일 확인 불가</span>}
+    {valid?<span className="radar-basis-date" role="group" aria-label="관측 기준일"><UpdateBadge date={basis} suffix="Data" meaning="미국 거래일" className="radar-data-date" /></span>:null}
   </span>;
 }
 export function RadarHeadline({headline,alert=false}) {
@@ -35,8 +35,8 @@ export function RadarSummary({delivery=null,status=undefined,onOpen}) {
         <div className="overview-radar-score"><strong>{Number.isInteger(score)?score:'—'}</strong><span>/100</span></div>
         <div><p className="market-insight"><RadarHeadline headline={headline} alert={!displayUnavailable&&Boolean(data?.events.bottom||data?.events.top)}/></p><p><RadarEventLabel label={eventLabel} kind={eventKind}/></p></div>
       </div>
-      {!displayUnavailable&&data?.gauge.mixed_strength===1&&Number.isInteger(score)&&<p className="overview-radar-caption">양방향 조건 강함</p>}
+      {!displayUnavailable&&data?.gauge.mixed_strength===1&&Number.isInteger(score)&&<p className="overview-radar-caption">저점·고점 지표가 모두 강합니다.</p>}
     </div>
-    <SectionFooter onClick={onOpen}>지수 자세히</SectionFooter>
+    <SectionFooter onClick={onOpen}>시장 전환 지수 보기</SectionFooter>
   </section>;
 }

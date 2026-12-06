@@ -26,17 +26,17 @@ export function eventAssessment(event, strategy='MLG', proposalOnly=false) {
   const excluded=event.scoring_excluded===true;
   // An unevaluated model proposal has no adopted score; keep it inspectable.
   if(proposalOnly&&expected&&!excluded&&!reason)return {excluded:true,tone:'neutral',
-    label:'미채택 제안',note:exclusions[expected],classified};
+    label:'점수에 반영하지 않은 의견',note:exclusions[expected],classified};
   if((expected&&(!excluded||reason!==expected))
     ||(reason&&!excluded)||(excluded&&!reason)
     ||(excluded&&((event.q!==undefined&&event.q!==0)
       ||(event.mlg_state!==undefined&&event.mlg_state!=='neutral'))))return null;
-  if(excluded)return {excluded:true,tone:'neutral',label:'점수 제외',note:exclusions[reason],classified};
+  if(excluded)return {excluded:true,tone:'neutral',label:'점수에 반영하지 않음',note:exclusions[reason],classified};
   if(strategy.toUpperCase()==='TENX'&&event.q!==undefined)
     return {excluded:false,tone:event.q>0?'positive':event.q<0?'negative':'neutral',
-      label:`Q ${event.q>0?'+':''}${event.q}`,note:event.new_state===false?'새 경제 변화 없음':null,classified};
+      label:`사업 소식 보정 ${event.q>0?'+':''}${event.q}점`,note:event.new_state===false?'새로 반영할 변화 없음':null,classified};
   const state=event.new_state===false&&['positive','clean'].includes(event.mlg_state)?'neutral':event.mlg_state;
-  const labels={positive:'긍정',clean:'범위 내 위험 없음',neutral:'중립',routine:'제한적 위험',unknown:'판단 불확실',watch:'위험 관찰',severe:'중대 위험'};
+  const labels={positive:'긍정',clean:'검토한 자료에서 위험 징후 없음',neutral:'중립',routine:'제한적 위험',unknown:'판단 불확실',watch:'위험 관찰',severe:'중대 위험'};
   return {excluded:false,tone:['routine','watch','severe'].includes(state)?'negative':state==='positive'?'positive':'neutral',
-    label:labels[state]||'이전 저장 판정',note:event.new_state===false?'새 경제 변화 없음':null,classified};
+    label:labels[state]||'이전 평가 기록',note:event.new_state===false?'새로 반영할 변화 없음':null,classified};
 }

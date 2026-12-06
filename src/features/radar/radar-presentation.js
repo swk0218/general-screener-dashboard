@@ -37,7 +37,8 @@ export function radarPresentation(delivery,status=undefined,now=Date.now()) {
     &&Date.parse(currentStatus.input_admitted_at_utc)<=now+5*60000;
   const displayUnavailable=unavailable||stale&&!retainedScore;
   const displayScore=displayUnavailable?null:data?.gauge.score??null;
-  const headline=displayUnavailable?'—':observation?'점수 전용':conflict?'양방향 경보 충돌':level==='CONFLICT'?'—':LEVEL_COPY[level];
+  const headline=displayUnavailable?'시장 지수를 표시할 수 없습니다'
+    :observation?'관측 점수만 표시':conflict?'저점·고점 경보 동시 발생':LEVEL_COPY[level];
   const eventKind=displayUnavailable||observation?'unavailable':conflict?'both':data.events.bottom?'bottom':data.events.top?'top':'none';
   const eventLabel={unavailable:'—',both:'저점·고점 동시 발생',bottom:'저점 경보',top:'고점 경보',none:'경보 없음'}[eventKind];
   // Product surfaces show the dated result, not the latest operational attempt.
