@@ -36,12 +36,12 @@ test('private import explores stored sample and independent numeric run then cle
  const numeric=page.getByRole('region',{name:'실제 TENX 숫자 실행'});
  await expect(numeric).toContainText('미평가');await expect(numeric).toContainText('70');
  await numeric.getByLabel('종목 찾기').fill('TEST');await numeric.getByRole('button',{name:'TEST 상세',exact:true}).click();
- await expect(page.getByRole('region',{name:'TEST 수치 상세'})).toContainText('이번 전체 순위는 원점수 기준');
+ await expect(page.getByRole('region',{name:'TEST 수치 상세'})).toContainText('이번 선정 순위는 기존 점수로 정했습니다');
  await sample.getByText('SEC 원문·실제 전달 발췌',{exact:true}).click();
  await expect(sample.getByRole('link',{name:'SEC 원문 열기'})).toHaveAttribute('href','https://www.sec.gov/Archives/edgar/data/1/test.htm');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:testInfo.outputPath('review-tenx.png'),fullPage:true});
- await page.getByRole('button',{name:'RADAR',exact:true}).click();await expect(page.getByRole('region',{name:'기존 저장 시장 뉴스'})).toContainText('분석 불가');
+ await page.getByRole('button',{name:'RADAR',exact:true}).click();await expect(page.getByRole('region',{name:'기존 저장 시장 뉴스'})).toContainText('주요 뉴스를 아직 표시할 수 없습니다.');
  await page.getByRole('button',{name:'체험 잠금',exact:true}).click();
  await expect(page.getByLabel('체험 암호',{exact:true})).toBeVisible();await expect(page.getByText('TEST_ONLY confirmed contract.')).toHaveCount(0);
  expect(errors).toEqual([]);
@@ -119,7 +119,7 @@ test('company review separates normalized exclusion from the earlier model propo
  const panel=page.getByRole('region',{name:'TENX 실제 회사 후보 검토'});
  await panel.getByLabel('회사 검토 찾기').fill('TEST');await panel.getByRole('button',{name:'TEST 검토 상세'}).click();
  const detail=panel.getByRole('region',{name:'TEST 회사 검토 상세'});
- await expect(detail).toBeFocused();await expect(detail.getByText('점수 제외',{exact:true})).toBeVisible();await expect(detail.getByText('기부 자체',{exact:true})).toBeVisible();
+ await expect(detail).toBeFocused();await expect(detail.getByText('점수에 반영하지 않음',{exact:true})).toBeVisible();await expect(detail.getByText('기부 자체',{exact:true})).toBeVisible();
  await expect(detail.locator('.review-score-strip')).toContainText('70');await expect(detail.locator('.review-score-strip')).not.toContainText('+1');
  await expect(detail.getByText('채택 전 모델 제안 Q +1 · 실제 가감점과 별도',{exact:true})).not.toBeVisible();
  await detail.getByText('사건 원문·시점',{exact:true}).click();
