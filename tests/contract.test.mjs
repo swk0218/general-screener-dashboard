@@ -547,6 +547,8 @@ test("run briefing binds current Radar, the cited ticker and the latest official
   };
   payload.run_briefing = report;
   assert.equal(assertDashboardPayload(payload).run_briefing, report);
+  assert.equal(assertDashboardPayload({...payload, run_briefing: {...report, model: "gpt-6.2-sol"}})
+    .run_briefing.model, "gpt-6.2-sol");
   for (const tamper of [
     r => { r.action.symbol = "OTHER"; },
     r => { r.action.evidence_ids = ["e1"]; },

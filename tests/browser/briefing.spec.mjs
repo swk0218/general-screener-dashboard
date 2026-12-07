@@ -433,9 +433,11 @@ test('authenticated market news has its own AI marker, impact and source disclos
 
 test('MLG AI-only evidence is visible without inventing a news event',async({page},testInfo)=>{
  const data={contract_version:'general_screener_v2',generated_at:'2026-11-07T10:01:00Z',benchmark:'QQQ',evidence_status:'HOLD: PRICE_OBSERVATION_ARCHIVE_PENDING',runs:[{strategy:'MLG',run_id:'qa-ai',report_created_at:'2026-11-07T10:01:00Z'}],recommendations:[{strategy:'MLG',run_id:'qa-ai',symbol:'TESTAI',recommendation_rank:1,score:63,screening_price:100,current_price:101,current_price_as_of:'2026-11-06',qualitative:{status:'evaluated',legacy_a:0,adopted_a:3,legacy_e:.65,adopted_e:.65,score_delta:3,data_as_of:'2026-11-07T10:00:00Z',analyzed_at:'2026-11-07T10:01:00Z',events:[],ai_supply:'eligible',ai_evidence:{symbol:'TESTAI',source_url:'https://example.com/filing',published_at:'2026-11-06T10:00:00Z',role:'model_cloud'}}}],performance:{aggregates:[],signals:[]}};
+ data.recommendations[0].verdict = '관찰 후보';
  data.recommendations[0].detail = {
   contract_version: 'recommendation_detail_v1', status: 'complete',
-  thesis: {summary: null, catalyst: null}, risks: [],
+  thesis: {summary: null, catalyst: null},
+  risks: [{code: 'primary_risk', label: '정책/보조금 민감도', category: 'fundamental', basis: 'deterministic_public_formatter'}],
   drivers: [
    {code: 'growth_outlook', label: '성장 전망', value: '매출 +19.0% | EPS +28.0%', format: 'text', basis: 'deterministic_public_formatter'},
    {code: 'valuation', label: '밸류에이션', value: '12개월 FW PE 17.0x vs 섹터 21.0x', format: 'text', basis: 'deterministic_public_formatter'},
@@ -446,7 +448,7 @@ test('MLG AI-only evidence is visible without inventing a news event',async({pag
  data.stock_briefings = [{
   schema_version: 'general_screener_stock_briefing_v1', strategy: 'MLG', run_id: 'qa-ai',
   source_at: '2026-11-07T10:01:00Z', generated_at: '2026-11-07T10:03:00Z',
-  model: 'gpt-6-luna', source_sha256: 'a'.repeat(64), request_hash: 'b'.repeat(64),
+  model: 'gpt-6.2-sol', source_sha256: 'a'.repeat(64), request_hash: 'b'.repeat(64),
   entries: [{symbol: 'TESTAI', lead: '이익 성장과 가격의 조합이 강점입니다.',
     explanation: '예상 이익으로 보면 업종보다 낮은 가격이 선정에 힘을 보탰습니다.',
     evidence_ids: ['growth_outlook','valuation']}],
@@ -460,6 +462,11 @@ test('MLG AI-only evidence is visible without inventing a news event',async({pag
  await expect(opinion).toContainText(data.stock_briefings[0].entries[0].explanation);
  await expect(opinion.getByText('AI',{exact:true})).toHaveAttribute('data-available','true');
  await expectStockGrid(page);
+ const candidate = page.locator('.candidate-reason');
+ await expect(page.locator('dd.is-watch')).toHaveText('관찰 후보');
+ await expect(candidate).toHaveText('선정 점수로 상위 목록에 들었습니다. 정책이나 보조금이 바뀌면 수요와 실적에 영향을 받을 수 있습니다.');
+ expect(await stylesOf(candidate, ['fontFamily', 'fontSize', 'lineHeight']))
+  .toEqual(await stylesOf(opinion.locator('p').first(), ['fontFamily', 'fontSize', 'lineHeight']));
  const panel=await openStockEvidence(page,'TESTAI');
  await expect(panel).toContainText('모델·클라우드 공급');await expect(panel).toContainText('0 → 3');
  await expect(panel.getByText('AI',{exact:true})).toHaveAttribute('data-available','true');

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  candidateReason,
   createDashboardIndex,
   getEvidenceState,
   getIndexedRecommendation,
@@ -23,6 +24,16 @@ import {
   serializeHashRoute,
   summarizeRunChanges,
 } from "../src/data/dashboard-model.js";
+
+test("watch candidates explain the stored classification rather than general risks", () => {
+  const watch = {strategy: "MLG", verdict: "관찰 후보"};
+  const risk = {label: "정책/보조금 민감도", code: "primary_risk", basis: "선정 당시 기록"};
+  const detail = {hasRichDetail: true, risks: [risk]};
+  assert.match(candidateReason(watch, detail), /정책이나 보조금/);
+  assert.match(candidateReason(watch, {...detail, risks: [{...risk, label: "밸류에이션 부담"}]}), /기록되지/);
+  assert.match(candidateReason({...watch, verdict: "주의 후보"}, {...detail, hasRichDetail: false}), /기록되지/);
+  assert.equal(candidateReason({...watch, verdict: "핵심 후보"}, detail), null);
+});
 
 test("compact TENX facts preserve stored points, denominator and missing-price status", () => {
   const detail = {drivers: [

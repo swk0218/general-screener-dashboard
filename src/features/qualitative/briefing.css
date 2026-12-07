@@ -41,14 +41,15 @@
   padding-inline: var(--detail-gutter);
 }
 
-.detail-panel > .stock-opinion {
+.detail-panel > :is(.stock-opinion, .candidate-reason) {
   padding: 16px 25px;
   border-top: 1px solid var(--gs-divider);
 }
 
-.desktop-detail .detail-panel > .stock-opinion { padding-inline: 0; }
+.desktop-detail .detail-panel > :is(.stock-opinion, .candidate-reason) { padding-inline: 0; }
 
-.stock-opinion p {
+.stock-opinion p,
+.candidate-reason {
   max-width: 68ch;
   margin: 8px 0 0;
   font: var(--gs-type-body);
@@ -56,7 +57,10 @@
   overflow-wrap: anywhere;
 }
 
-.stock-opinion p strong { font-weight: 600; }
+.stock-opinion p strong,
+.candidate-reason strong { font-weight: 600; }
+.candidate-reason { max-width: none; margin: 0; }
+.dossier-v2 > .candidate-reason { padding: 16px var(--detail-gutter); }
 .stock-opinion p + p { margin-top: 4px; }
 .stock-opinion :is(h2,h3) { font: var(--gs-type-section); }
 

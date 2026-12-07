@@ -837,6 +837,33 @@ export function compactTenxFacts(detail) {
   return {growth, points};
 }
 
+export function isWatchCandidate(verdict) {
+  return ["WATCH", "AUDIT", "CAUTION", "관찰 후보", "주의 후보"]
+    .includes(String(verdict || "").trim().toUpperCase());
+}
+
+const MLG_WATCH_REASONS = new Map([
+  ["정책/보조금 민감도", "정책이나 보조금이 바뀌면 수요와 실적에 영향을 받을 수 있습니다."],
+  ["제품 집중도", "일부 제품에 실적이 크게 좌우될 수 있습니다."],
+  ["낮은 기저 EPS 반등", "지난 이익이 낮았던 영향으로 성장률이 실제 회복세보다 높아 보일 수 있습니다."],
+  ["경기민감 피크 가능성", "경기가 꺾이면 최근의 높은 이익률을 유지하기 어려울 수 있습니다."],
+  ["ADR/ADS 구조 확인", "미국 예탁증서의 거래 구조를 추가로 확인할 필요가 있습니다."],
+  ["핵심 데이터 신뢰도 확인", "핵심 실적 자료를 충분히 검증하지 못했습니다."],
+  ["ADR 여부 확인", "미국 예탁증서 여부가 확정되지 않았습니다."],
+  ["코어 후보 조건 일부 미달", "핵심 후보의 추가 조건을 일부 충족하지 못했습니다."],
+]);
+
+export function candidateReason(recommendation, detail) {
+  if (!isWatchCandidate(recommendation.verdict)) return null;
+  const risk = recommendation.strategy === "MLG" && detail.hasRichDetail
+    ? detail.risks.find(item => item.code === "primary_risk" && item.basis === "선정 당시 기록")
+    : null;
+  const reasons = risk?.label.split(",").map(label => MLG_WATCH_REASONS.get(label.trim()));
+  return reasons?.length && reasons.every(Boolean)
+    ? reasons.join(" ")
+    : "이 회차에는 후보 유형의 세부 이유가 기록되지 않았습니다.";
+}
+
 export function getRecommendationDetail(recommendation) {
   if (!recommendation) return null;
   const rich = recommendation.detail && typeof recommendation.detail === "object"
