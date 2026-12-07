@@ -765,7 +765,7 @@ export function readableTenxText(value) {
   return String(value || "")
     .replace(/^V=[^;]+; /, "")
     .replace(/; V는 비용률 없는 가격부담 계수[^;]*/, "")
-    .replaceAll("가격입력 결측 사전값 적용", "가격 자료 부족에 따른 기본값 적용")
+    .replaceAll("가격입력 결측 사전값 적용", "가격 자료가 없어 점수 계산에 기본값을 사용했습니다")
     .replaceAll("42GV", "성장").replaceAll("33GY", "가격").replaceAll("25GCV", "현금")
     .replaceAll("FY1: 실제 기준 FY 대비 전망비율", "첫 전망연도")
     .replaceAll("FY2: 실제 기준 FY 대비 전망비율", "다음 전망연도")
@@ -774,7 +774,32 @@ export function readableTenxText(value) {
     .replaceAll("GP CAGR", "연평균 매출총이익 성장")
     .replaceAll("주당 GP", "주당 매출총이익")
     .replaceAll("/ GP", "/ 매출총이익")
-    .replaceAll("주주귀속현금 아님", "설비·인수 지출 전 수치");
+    .replaceAll("주주귀속현금 아님", "주주에게 돌아가는 현금과는 다릅니다");
+}
+
+const MLG_DISPLAY = {
+  "AI 인프라/플랫폼 수요와 컨센서스 성장 확인": "AI 인프라와 플랫폼 수요가 있고, 애널리스트들은 실적 성장을 예상합니다.",
+  "컨센서스 기반 성장 가속 확인": "애널리스트들은 매출과 주당순이익이 늘어날 것으로 봅니다.",
+  "목표가 업사이드와 실적 개선 기대": "애널리스트 목표가가 현재 주가보다 높고, 실적 개선이 기대됩니다.",
+  "퀄리티 지표와 성장 전망 확인": "사업의 경쟁력과 실적 성장 전망을 함께 봤습니다.",
+  "퀄리티": "실적과 경쟁력",
+  "밸류에이션": "주가 수준",
+  "밸류에이션 부담": "실적 대비 높은 주가",
+  "목표가 업사이드 제한": "현재 주가와 목표가의 차이가 작음",
+  "최근 이벤트 리스크 점검 필요": "최근 사업 소식에 유의",
+  "경기민감 성장률 변동성": "경기 변화에 따른 성장률 변동",
+  "성장률 둔화와 밸류에이션 리스크": "성장률 둔화와 주가 부담",
+};
+
+function readableMlgText(value) {
+  if (Object.hasOwn(MLG_DISPLAY, value)) return MLG_DISPLAY[value];
+  return value?.replaceAll("12개월 FW PE", "향후 12개월 예상 이익 대비 주가")
+    .replaceAll("업사이드 ", "목표가와 현재 주가 차이 ")
+    .replaceAll("EPS ", "주당순이익 ")
+    .replaceAll("Moat ", "경쟁 우위 ")
+    .replaceAll("D/E ", "자기자본 대비 부채 ")
+    .replaceAll("FCF 흑자", "잉여현금흐름이 0보다 큼")
+    .replaceAll("FCF 확인 필요", "잉여현금흐름 확인 필요") ?? value;
 }
 
 // Split stored display facts only: no arithmetic, assumptions, or rescoring.
@@ -788,7 +813,7 @@ export function compactTenxFacts(detail) {
         for (const [, code, value] of matches) {
           points.push({label: {"42GV": "성장 기여", "33GY": "가격 기여", "25GCV": "현금 기여"}[code], value: `${value}점`});
         }
-        if (driver.value.includes("결측")) points.push({label: "자료 상태", value: "가격 자료 부족에 따른 기본값 적용"});
+        if (driver.value.includes("가격입력 결측")) points.push({label: "자료 상태", value: "가격 자료가 없어 점수 계산에 기본값을 사용했습니다."});
       } else points.push({...driver, value: readableTenxText(driver.value), basis: null});
     } else {
       const text = readableTenxText(driver.value);
@@ -803,11 +828,40 @@ export function compactTenxFacts(detail) {
         growth.push({label: "주당 성장 · 전년 대비", value: text.split(";").slice(0, 2).join(" · ")});
       } else if (driver.code === "cash_support") {
         growth.push({label: "조정 영업현금 / 매출총이익", value: text.replace(/^.*?\(2년 합계 참고값\)\s*/, "2년 합계 ").split(";")[0]});
+      } else if (driver.code === "tenbagger_path" && driver.label === "5년 10배 요구부담") {
+        growth.push({...driver, label: "5년 뒤 주가 10배에 필요한 실적", value: text, basis: null});
       } else growth.push({...driver, value: text, basis: null});
     }
   }
   if (detail.catalyst) growth.push({label: "매출 전망 · 애널리스트 기준연도 대비", value: readableTenxText(detail.catalyst).replace(/\s*— 애널리스트 기준연도 대비 예상 매출 증가율$/, "")});
   return {growth, points};
+}
+
+export function isWatchCandidate(verdict) {
+  return ["WATCH", "AUDIT", "CAUTION", "관찰 후보", "주의 후보"]
+    .includes(String(verdict || "").trim().toUpperCase());
+}
+
+const MLG_WATCH_REASONS = new Map([
+  ["정책/보조금 민감도", "정책이나 보조금이 바뀌면 수요와 실적에 영향을 받을 수 있습니다."],
+  ["제품 집중도", "일부 제품에 실적이 크게 좌우될 수 있습니다."],
+  ["낮은 기저 EPS 반등", "지난 이익이 낮았던 영향으로 성장률이 실제 회복세보다 높아 보일 수 있습니다."],
+  ["경기민감 피크 가능성", "경기가 꺾이면 최근의 높은 이익률을 유지하기 어려울 수 있습니다."],
+  ["ADR/ADS 구조 확인", "미국 예탁증서의 거래 구조를 추가로 확인할 필요가 있습니다."],
+  ["핵심 데이터 신뢰도 확인", "핵심 실적 자료를 충분히 검증하지 못했습니다."],
+  ["ADR 여부 확인", "미국 예탁증서 여부가 확정되지 않았습니다."],
+  ["코어 후보 조건 일부 미달", "핵심 후보의 추가 조건을 일부 충족하지 못했습니다."],
+]);
+
+export function candidateReason(recommendation, detail) {
+  if (!isWatchCandidate(recommendation.verdict)) return null;
+  const risk = recommendation.strategy === "MLG" && detail.hasRichDetail
+    ? detail.risks.find(item => item.code === "primary_risk" && item.basis === "선정 당시 기록")
+    : null;
+  const reasons = risk?.label.split(",").map(label => MLG_WATCH_REASONS.get(label.trim()));
+  return reasons?.length && reasons.every(Boolean)
+    ? reasons.join(" ")
+    : "이 회차에는 후보 유형의 세부 이유가 기록되지 않았습니다.";
 }
 
 export function getRecommendationDetail(recommendation) {
@@ -818,7 +872,7 @@ export function getRecommendationDetail(recommendation) {
   const isComplete = rich.contract_version === "recommendation_detail_v1" && rich.status === "complete";
   if (!isComplete) {
     return {
-      summary: "추가 상세 설명이 제공되지 않았습니다. 공식 필드와 위험 플래그를 확인하세요.",
+      summary: "선정 당시 순위·점수·가격·유의점을 볼 수 있습니다.",
       catalyst: null,
       drivers: [],
       risks: parseLegacyRiskFlags(recommendation.risk_flags),
@@ -830,19 +884,19 @@ export function getRecommendationDetail(recommendation) {
     };
   }
 
+  const display = recommendation.strategy === "MLG" ? readableMlgText : (value) => value;
   const drivers = (rich.drivers || []).map((item) => ({
-    label: item.label,
-    value: cleanEvidenceValue(item.value),
-    basis: item.basis === "deterministic_public_formatter" ? "공식 엔진 공개 포맷" : null,
+    label: display(item.label),
+    value: display(cleanEvidenceValue(item.value)),
+    basis: item.basis === "deterministic_public_formatter" ? "선정 당시 기록" : null,
     code: item.code,
     format: item.format,
   })).filter((item) => item.value);
   const risks = (rich.risks || []).map((item) => ({
     label: item.label,
-    value: item.category,
-    basis: item.basis === "deterministic_public_label"
-      ? "공식 엔진 공개 라벨"
-      : item.basis === "deterministic_public_formatter" ? "공식 엔진 공개 포맷" : null,
+    value: display(item.category),
+    basis: ["deterministic_public_label", "deterministic_public_formatter"].includes(item.basis)
+      ? "선정 당시 기록" : null,
     code: item.code,
   }));
   const timingMetrics = [
@@ -866,8 +920,8 @@ export function getRecommendationDetail(recommendation) {
     })),
   ].filter(Boolean);
   return {
-    summary: rich.thesis.summary || "공개 가능한 선정 요약이 아직 제공되지 않았습니다.",
-    catalyst: rich.thesis.catalyst,
+    summary: display(rich.thesis.summary) || "이 회차에는 따로 기록된 선정 요약이 없습니다.",
+    catalyst: display(rich.thesis.catalyst),
     drivers,
     risks,
     metrics: [...timingMetrics, ...scoreMetrics],

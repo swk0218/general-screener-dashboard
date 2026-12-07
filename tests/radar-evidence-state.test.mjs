@@ -31,7 +31,7 @@ test('authenticated canonical payload keeps partial and both source grades throu
   const view=radarBriefing(decoded,now);
   assert.equal(view.status,'ready');assert.equal(view.searchComplete,false);assert.equal(view.incompleteReason,'excerpt_unverified');
   assert.equal(view.otherCandidatesUnverified,true);assert.equal(view.originalDocumentsNotAllVerified,true);
-  assert.match(view.coverageCopy,/검색 검토가 미완료/);assert.match(view.coverageCopy,/원문의 인용과 발행 시각은 독립 검증되지/);
+  assert.match(view.coverageCopy,/뉴스 검색을 마치지 못했습니다/);assert.match(view.coverageCopy,/일부 링크는 검색 결과에서 확인했습니다/);
   assert.equal(view.events[0].sources[0].sourceVerification,'provider_citation');assert.equal(view.events[0].sources[0].quote,null);
   assert.equal(view.events[0].sources[0].publicationTimeVerified,false);
   assert.equal(view.events[1].sources[0].sourceVerification,'independent_original');
@@ -48,7 +48,7 @@ test('legacy source and absent coverage remain unknown rather than independently
   assert.equal(view.originalDocumentsNotAllVerified,null);assert.equal(s.sourceVerification,'legacyunknown');
   assert.equal(s.publicationTimeVerified,null);assert.equal(s.publicationTimeUnverified,null);
   assert.equal(s.publicationTimeConfidence,'unknown');assert.equal(s.sourceReceivedAt,null);
-  assert.equal(s.receivedByDataCutoff,null);assert.match(view.coverageCopy,/미기록/);
+  assert.equal(s.receivedByDataCutoff,null);assert.match(view.coverageCopy,/확인할 기록이 없습니다/);
 });
 
 test('publication and source receipt clocks stay separate when receipt follows the cutoff',()=>{
@@ -81,7 +81,7 @@ test('unavailable empty keeps incomplete state and never becomes verified no-new
   const view=radarBriefing(value,now);
   assert.equal(view.status,'unavailable');assert.equal(view.emptyResultVerified,false);
   assert.equal(view.searchComplete,false);assert.equal(view.incompleteReason,'excerpt_unverified');
-  assert.equal(view.originalDocumentsNotAllVerified,true);assert.match(view.coverageCopy,/미완료/);
+  assert.equal(view.originalDocumentsNotAllVerified,true);assert.match(view.coverageCopy,/뉴스 검색을 마치지 못했습니다/);
 });
 
 test('only adequate complete empty can claim verified no-news',()=>{
@@ -100,7 +100,7 @@ test('cached and stale retain both warnings while source cutoff never advances',
   const value=packet();value.status='cached';value.cached_cutoff_at=cutoff;value.cached_analyzed_at=analysis;
   const view=radarBriefing(value,now+25*60*60*1000);
   assert.equal(view.status,'stale');assert.equal(view.cacheDataAsOf,cutoff);assert.equal(view.searchComplete,false);
-  assert.equal(view.originalDocumentsNotAllVerified,true);assert.match(view.coverageCopy,/미완료/);assert.match(view.coverageCopy,/독립 검증되지/);
+  assert.equal(view.originalDocumentsNotAllVerified,true);assert.match(view.coverageCopy,/뉴스 검색을 마치지 못했습니다/);assert.match(view.coverageCopy,/일부 링크는 검색 결과에서 확인했습니다/);
   const empty={...value,events:[],coverage:{search_complete:true}};
   assert.equal(radarBriefing(empty,now+25*60*60*1000).emptyResultVerified,false);
 });

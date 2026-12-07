@@ -139,7 +139,7 @@ test('nonincremental risk presentation retains the producer risk state',()=>{
  for(const state of ['routine','watch','severe']){
   const event={mlg_state:state,new_state:false,q:0},before=structuredClone(event);
   const view=eventAssessment(event,'MLG');assert.equal(view.tone,'negative');assert.notEqual(view.label,'중립');assert.deepEqual(event,before);
-  assert.equal(eventAssessment(event,'TENX').label,'Q 0');
+  assert.equal(eventAssessment(event,'TENX').label,'사업 소식 보정 0점');
  }
  for(const state of ['positive','clean'])assert.equal(eventAssessment({mlg_state:state,new_state:false},'MLG').label,'중립');
  assert.equal(eventAssessment({mlg_state:'resolved'},'MLG'),null);

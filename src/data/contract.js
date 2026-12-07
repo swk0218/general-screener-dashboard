@@ -637,6 +637,7 @@ const BRIEFING_LANES = new Map([
   ["RADAR", "reviewed_market_feed"], ["NEWS", "published_news"],
   ["PUBLISHED", "published_data"], ["SEASONALITY", "published_data"],
 ]);
+const BRIEFING_MODELS = new Set(["gpt-6-luna", "gpt-6.2-sol"]);
 const BRIEFING_FALLBACK = new Set([
   "insufficient_current_context", "policy_missing", "budget_blocked", "provider_timeout",
   "provider_error", "invalid_response",
@@ -680,7 +681,7 @@ function validateRunBriefing(report, payload) {
   if (fallback) {
     if ("model" in report || "request_hash" in report) fail(path, "fallback cannot carry provider identity");
   } else {
-    if (report.model !== "gpt-6-luna") fail(path, "unsupported model");
+    if (!BRIEFING_MODELS.has(report.model)) fail(path, "unsupported model");
     requireLowerHex(report.request_hash, 64, path);
   }
   requireLowerHex(report.source_sha256, 64, path);
@@ -770,7 +771,7 @@ function validateStockBriefings(reports, payload) {
     requireObject(report, path);
     requireExactKeys(report, ["schema_version", "strategy", "run_id", "source_at",
       "source_sha256", "generated_at", "model", "request_hash", "entries"], path);
-    if (report.schema_version !== "general_screener_stock_briefing_v1" || report.model !== "gpt-6-luna"
+    if (report.schema_version !== "general_screener_stock_briefing_v1" || !BRIEFING_MODELS.has(report.model)
       || !STRATEGIES.has(report.strategy) || strategies.has(report.strategy)) fail(path, "invalid cohort identity");
     strategies.add(report.strategy);
     requireText(report.run_id, path);

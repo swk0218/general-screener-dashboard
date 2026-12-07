@@ -34,8 +34,8 @@ test('native publisher output unlocks and opens each published strategy and brie
     await page.evaluate(hash => { window.location.hash = hash; }, '#/' + route);
     const article = page.getByRole('article', {name: row.symbol + ' 전체 상세'});
     await expect(article).toBeVisible();
-    await expect(article.getByRole('region', {name: row.symbol + ' 종목 브리핑'})).toBeVisible();
-    const panel = article.getByRole('region', {name: row.symbol + ' 정성 분석'});
+    await expect(article.getByRole('region', {name: row.symbol + ' 종목 해설'})).toBeVisible();
+    const panel = article.getByRole('region', {name: row.symbol + ' 사업 소식과 점수 반영'});
     await expect(panel).toHaveCount(0);
     await article.locator('.dossier-evidence > summary').click();
     if (row.qualitative) await expect(panel).toHaveAttribute('data-status', row.qualitative.status);

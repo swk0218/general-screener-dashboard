@@ -41,8 +41,8 @@ test("font assets are real WOFF2 files inside the app instead of linked dependen
   }
 });
 
-test("keeps the development password treatment and explicit average excess-return copy", () => {
-  assert.match(appSource, /label="PASSWORD"/);
+test("keeps the Korean lock copy and explicit average excess-return copy", () => {
+  assert.match(appSource, /label="비밀번호"/);
   assert.match(appSource, /placeholder="\*\*\*\*\*\*\*\*"/);
   assert.doesNotMatch(appSource, /ENCRYPTED STATIC VAULT/);
   assert.match(appSource, /className="benchmark-copy-value"/);
@@ -80,7 +80,7 @@ test("uses Korean candidate labels and long-horizon performance tabs", () => {
   assert.match(appSource, /return "예비 후보"/);
   assert.match(appSource, /\["20D", "60D", "120D"\]/);
   assert.match(appSource, /<dt>전략 점수<\/dt>/);
-  assert.match(appSource, /<dt>후보 상태<\/dt>/);
+  assert.match(appSource, /<dt>후보 유형<\/dt>/);
 });
 
 test("does not show a latest-result link on historical screener runs", () => {
@@ -89,8 +89,8 @@ test("does not show a latest-result link on historical screener runs", () => {
   const bannerEnd = selectionView.indexOf("</div>", bannerStart);
   assert.ok(bannerStart >= 0 && bannerEnd > bannerStart);
   const historicalBanner = selectionView.slice(bannerStart, bannerEnd);
-  assert.match(historicalBanner, /과거 선정 결과/);
-  assert.doesNotMatch(historicalBanner, /최신 결과 보기|onClick=\{onLatest\}/);
+  assert.match(historicalBanner, /이전 선정/);
+  assert.doesNotMatch(historicalBanner, /최신 선정 보기|onClick=\{onLatest\}/);
   assert.match(
     appSource,
     /function navigateItem\(id\) \{[\s\S]*?if \(id === "screener"\) \{[\s\S]*?selectStrategy\(latestStrategyRun \? strategy : available \|\| strategy\);\s*return;/,
@@ -105,10 +105,10 @@ test("offers a recoverable render-error state without exposing internals", () =>
 });
 
 test("keeps reconstructed entry timing and removes noisy overview annotations", () => {
-  assert.match(appSource, /저장소 확정 이후 첫 정규장/);
+  assert.match(appSource, /기록을 확정한 뒤 처음 열린 정규장/);
   assert.match(appSource, /formatPercentPoints\(item\.excess_return\)/);
   assert.match(appSource, /스크리너 성과/);
-  assert.match(appSource, /<UpdateBadge date=\{item.run.report_date \|\| item.run.report_created_at\}/);
+  assert.match(appSource, /<UpdateBadge date=\{item.run.report_date \|\| kstDateKey\(item.run.report_created_at\)\}/);
   assert.doesNotMatch(appSource, /우측은 점수/);
 });
 
@@ -123,23 +123,23 @@ test("shows matching unified MLG and TENX 20-day performance summaries on overvi
 });
 
 test("uses concise Korean history, transition, and TENX method copy", () => {
-  assert.match(appSource, /<h1 className="sr-only">실행 기록<\/h1>/);
-  assert.match(appSource, /return "신규 진입"/);
-  assert.match(appSource, /return "재진입"/);
-  assert.match(appSource, /투자대상 확인/);
+  assert.match(appSource, /<h1 className="sr-only">선정 기록<\/h1>/);
+  assert.match(appSource, /return "새로 선정"/);
+  assert.match(appSource, /return "다시 선정"/);
+  assert.match(appSource, /투자 대상 확인/);
   assert.match(appSource, /동반 성장 확인/);
-  assert.match(appSource, /상위 5종목 선정/);
-  assert.match(appSource, /\$2B–50B/);
+  assert.match(appSource, /상위 종목 5개 선정/);
+  assert.match(appSource, /20억~500억 달러/);
   assert.match(appSource, /42GV \+ 33GY \+ 25GCV/);
-  assert.match(appSource, /배점 산정/);
-  assert.match(appSource, /중소형 초고속 성장주 Top5/);
+  assert.match(appSource, /점수 계산식/);
+  assert.match(appSource, /중소형 초고속 성장주 Top 5/);
   assert.match(appSource, /if \(normalized === "RELATIVE_TOP5"\) return "is-investable"/);
   assert.doesNotMatch(appSource, /상위 관찰 후보|점수를 읽는 법|이 순위가 말하지 않는 것|서로 독립된 배점이 아닙니다/);
-  assert.match(appSource, /산식 변경/);
+  assert.match(appSource, /점수 계산 방식 변경/);
   assert.doesNotMatch(appSource, /Core v3\.1|path gap|약 45개|\$0\.25B–40B/);
-  assert.match(appSource, /각 엔진의 검증을 통과한 결과만 발송/);
-  assert.match(appSource, /화면에서 점수를 다시 계산하거나 순위를 바꾸지 않습니다/);
-  assert.match(appSource, /과거 전체 성과를 현재 V3.8의 실적으로 해석하지 않습니다/);
+  assert.match(appSource, /MLG와 TENX가 확인한 선정 결과/);
+  assert.match(appSource, /같은 점수와 순위로 표시합니다/);
+  assert.match(appSource, /이전 엔진의 선정 기록은 당시 기준으로 보관합니다/);
   assert.doesNotMatch(
     appSource,
     /데이터·신호·보고서 품질 검증을 통과한 공식 실행만 Telegram/,
