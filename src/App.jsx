@@ -722,8 +722,9 @@ function DetailPanel({ recommendation, strategy, run, timeline, opinion, isHisto
   }
   const detail = getRecommendationDetail(recommendation);
   const watchReason = candidateReason(recommendation, detail);
+  const watchLabel = verdictLabel(recommendation.verdict) === "주의 후보" ? "주의 이유" : "관찰 이유";
   const watchNote = watchReason && (
-    <p className="candidate-reason"><strong>선정 점수로 상위 목록에 들었습니다.</strong> {watchReason}</p>
+    <p className="candidate-reason"><strong>{watchLabel}</strong> {watchReason}</p>
   );
   const briefing = stockBriefing(recommendation);
   const nativeTenx = recommendation.strategy === "TENX" && detail.scoreBreakdown?.score_name === "tenx_score";
@@ -776,8 +777,8 @@ function DetailPanel({ recommendation, strategy, run, timeline, opinion, isHisto
             <div><dt>최근 종가</dt><dd>{displayCurrentPrice}{hasCurrentPrice ? <small className="metric-as-of">{recommendation.current_price_as_of} 기준</small> : null}</dd></div>
           </dl>
         </header>
-        {watchNote}
         {(!isHistorical || opinion) && <StockOpinion symbol={recommendation.symbol} opinion={opinion} />}
+        {watchNote}
         <SectionDisclosure className="dossier-evidence" title="선정 이유와 유의점">
           <div className="dossier-grid">
             <section className="dossier-block">
@@ -843,8 +844,8 @@ function DetailPanel({ recommendation, strategy, run, timeline, opinion, isHisto
         <div><dt>최근 종가</dt><dd className="preview-number">{displayCurrentPrice}{hasCurrentPrice ? <small className="metric-as-of">{recommendation.current_price_as_of} 기준</small> : null}</dd></div>
         {recommendation.sector ? <div><dt>큰 산업 분류</dt><dd>{recommendation.sector}</dd></div> : null}
       </dl>
-      {watchNote}
       {(!isHistorical || opinion) && <StockOpinion symbol={recommendation.symbol} opinion={opinion} compact />}
+      {watchNote}
       <section className="detail-summary">
         <h3>선정 이유</h3>
         <EvidenceList items={primaryEvidence} limit={2} />

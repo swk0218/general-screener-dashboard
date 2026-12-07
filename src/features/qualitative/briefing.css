@@ -61,6 +61,12 @@
 .candidate-reason strong { font-weight: 600; }
 .candidate-reason { max-width: none; margin: 0; }
 .dossier-v2 > .candidate-reason { padding: 16px var(--detail-gutter); }
+:is(.dossier-v2, .detail-panel) > .stock-opinion:has(+ .candidate-reason) { padding-block-end: 0; }
+:is(.dossier-v2, .detail-panel) > .stock-opinion + .candidate-reason {
+  padding-block-start: 8px;
+  border-block-start: 0;
+}
+.candidate-reason strong { color: var(--gs-muted); margin-inline-end: 4px; }
 .stock-opinion p + p { margin-top: 4px; }
 .stock-opinion :is(h2,h3) { font: var(--gs-type-section); }
 
