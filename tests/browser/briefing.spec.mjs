@@ -464,7 +464,8 @@ test('MLG AI-only evidence is visible without inventing a news event',async({pag
  await expectStockGrid(page);
  const candidate = page.locator('.candidate-reason');
  await expect(page.locator('dd.is-watch')).toHaveText('관찰 후보');
- await expect(candidate).toHaveText('선정 점수로 상위 목록에 들었습니다. 정책이나 보조금이 바뀌면 수요와 실적에 영향을 받을 수 있습니다.');
+ await expect(page.locator('.stock-opinion + .candidate-reason')).toHaveCount(1);
+ await expect(candidate).toHaveText('관찰 이유 정책이나 보조금이 바뀌면 수요와 실적에 영향을 받을 수 있습니다.');
  expect(await stylesOf(candidate, ['fontFamily', 'fontSize', 'lineHeight']))
   .toEqual(await stylesOf(opinion.locator('p').first(), ['fontFamily', 'fontSize', 'lineHeight']));
  const panel=await openStockEvidence(page,'TESTAI');
