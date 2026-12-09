@@ -65,14 +65,8 @@ test('briefing detail, disclosure, navigation and lock preserve scores',async({p
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await panel.screenshot({path:testInfo.outputPath('briefing-detail.png')});
  await page.evaluate(()=>location.hash='#/overview');
- const summary=page.getByRole('region',{name:'종목별 사업 소식'});
- await expect(summary).toContainText('확정된 계약이 주요 사업에 기여합니다.');
- await expect(summary.getByText('AI',{exact:true})).toHaveAttribute('data-available','true');
- await expect(summary).not.toContainText('FMP 뉴스 첫 페이지');
- await summary.getByRole('button',{name:'TEST 종목 보기'}).click();
- await openStockEvidence(page,'TEST');
- await page.goBack();
- await expect(summary).toBeVisible();
+ await expect(page.getByRole('heading',{name:'지난 회차와 달라진 종목'})).toBeVisible();
+ await expect(page.getByRole('region',{name:'종목별 사업 소식'})).toHaveCount(0);
  await page.goBack();await openStockEvidence(page,'TEST');
  if (page.viewportSize().width >= 1181) {
   await page.evaluate(() => { location.hash = '#/selection/TENX'; });
@@ -283,7 +277,7 @@ test('optional news failure is quiet and lock drops late sidecar responses',asyn
  for(const file of ['radar-observation.json','market-radar.enc.json','radar-seasonality.enc.json'])await page.route(`**/data/${file}*`,r=>r.fulfill({status:404}));
  await page.route('**/data/radar-news.enc.json*',async route=>{requested=true;await held;try{await route.fulfill({status:503});}catch{/* Aborted on lock. */}});
  await page.goto('/#/overview');await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();
- await expect(page.locator('.overview-briefing')).toContainText('TEST');await expect.poll(()=>requested).toBe(true);
+ await expect(page.getByRole('heading',{name:'지난 회차와 달라진 종목'})).toBeVisible();await expect.poll(()=>requested).toBe(true);
  await page.locator('button[aria-label="스크리너 잠금"]:visible').first().click();release();
  await expect(page.locator('input[type=password]')).toBeVisible();await expect(page.locator('.radar-news')).toHaveCount(0);
  await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();
@@ -291,7 +285,8 @@ test('optional news failure is quiet and lock drops late sidecar responses',asyn
  await expect(news.getByRole('status')).toHaveText('주요 뉴스를 불러오지 못했습니다.');
  await expect(news.getByText('AI', { exact: true })).toHaveCount(0);
  await expect(news.getByText('뉴스를 살펴본 범위')).toHaveCount(0);
- await expect(page.locator('.overview-briefing')).toContainText('TEST');
+ await expect(page.getByRole('heading',{name:'지난 회차와 달라진 종목'})).toBeVisible();
+ await expect(page.locator('.overview-briefing')).toHaveCount(0);
 });
 
 function encryptNewsFixture(news) {

@@ -1,6 +1,6 @@
 import { RunBriefing } from "./features/qualitative/RunBriefing.jsx";
 import { loadRadarNewsDelivery } from "./features/qualitative/news-envelope.js";
-import { StockBriefing, RadarNews, OverviewBriefing } from "./features/qualitative/Briefing.jsx";
+import { StockBriefing, RadarNews } from "./features/qualitative/Briefing.jsx";
 import { StockOpinion } from "./features/qualitative/StockOpinion.jsx";
 import { stockBriefing } from "./features/qualitative/briefing-model.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1223,7 +1223,6 @@ function OverviewView({ payload, index, radar, radarStatus, radarNews, briefing,
       {briefing ?? <RunBriefing report={payload.run_briefing} onOpenDetail={onOpenDetail} onRadar={onRadar} />}
       <RadarNews value={radarNews} />
       <RadarSummary delivery={radar} status={radarStatus} onOpen={onRadar} />
-      <OverviewBriefing runs={latestRuns} onOpenDetail={onOpenDetail} />
       <section className="overview-screening dashboard-panel" aria-labelledby="screening-changes-title">
       <header><h2 id="screening-changes-title">지난 회차와 달라진 종목</h2></header>
       <section className="since-visit" aria-label="지난 회차와 달라진 종목">
