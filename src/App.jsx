@@ -771,8 +771,8 @@ function DetailPanel({ recommendation, strategy, run, timeline, opinion, isHisto
             {recommendation.company_name ? <span>{recommendation.company_name}</span> : null}
           </div>
           <dl>
-            <div className="dossier-primary-score"><dt>전략 점수</dt><dd>{formatNumber(recommendation.score)}</dd></div>
-            <div><dt>순위</dt><dd>{String(recommendation.recommendation_rank).padStart(2, "0")}</dd></div>
+            <div className="dossier-headline-metric"><dt>전략 점수</dt><dd>{formatNumber(recommendation.score)}</dd></div>
+            <div className="dossier-headline-metric"><dt>순위</dt><dd>{String(recommendation.recommendation_rank).padStart(2, "0")}</dd></div>
             <div><dt>후보 유형</dt><dd className={verdictClass(recommendation.verdict)}>{verdictLabel(recommendation.verdict)}</dd></div>
             <div><dt>최근 종가</dt><dd>{displayCurrentPrice}{hasCurrentPrice ? <small className="metric-as-of">{recommendation.current_price_as_of} 기준</small> : null}</dd></div>
           </dl>
@@ -1614,7 +1614,7 @@ function FullDetailView({ payload, index, route, onBack }) {
         <p>GENERAL / DETAIL</p>
         <h1>이 종목의 선정 기록을 찾을 수 없습니다</h1>
         <span>보관 목록에 없는 종목 또는 회차입니다.</span>
-        <button type="button" className="route-back" onClick={onBack}><ArrowLeft size={17} /> 선정 목록으로 돌아가기</button>
+        <button type="button" className="route-back detail-back-button" aria-label="선정 목록으로 돌아가기" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" />선정 목록</button>
       </section>
     );
   }
@@ -1622,7 +1622,7 @@ function FullDetailView({ payload, index, route, onBack }) {
   return (
     <section className="full-detail-view">
       <header className="full-detail-header">
-        <button type="button" className="route-back" onClick={onBack}><ArrowLeft size={17} /> 선정 목록으로 돌아가기</button>
+        <button type="button" className="route-back detail-back-button" aria-label="선정 목록으로 돌아가기" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" />선정 목록</button>
         <div>
           <p>{route.strategy} · {STRATEGIES[route.strategy].label}</p>
           <span>{formatDate(run.report_date || run.report_created_at)} 선정</span>

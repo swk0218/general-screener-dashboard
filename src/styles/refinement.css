@@ -28,13 +28,13 @@
 .dossier-v2 .dossier-hero h1 { font-size: 36px; line-height: 1.2; }
 .dossier-v2 .dossier-hero dl { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .dossier-v2 .dossier-hero dl > div { min-width: 0; padding: 24px 14px; }
-.dossier-v2 .dossier-hero dt { font-size: 11px; }
+.dossier-v2 .dossier-hero dt { font: var(--gs-type-caption); }
 .dossier-v2 .dossier-hero dd { font-size: 16px; line-height: 1.5; }
 .dossier-v2 .dossier-hero dl > div:nth-child(3) dd { font-size: 24px; }
-.dossier-v2 .dossier-hero .metric-as-of { font-size: 10px; }
+.dossier-v2 .dossier-hero .metric-as-of { font: var(--gs-type-caption); }
 .dossier-v2 .dossier-block { min-height: 0; }
 .dossier-v2 :is(.dossier-block, .stock-opinion) h2,
-.dossier-v2 .dossier-facts > h2 { font-size: 15px; line-height: 1.5; }
+.dossier-v2 .dossier-facts > h2 { font: var(--gs-type-section); }
 .dossier-v2 .section-inline-note { font-size: 11px; font-weight: 400; }
 .dossier-v2 .dossier-block > .selection-caution-note,
 .dossier-v2 .dossier-block > .detail-catalyst { margin-top: 16px; font-size: 12px; }
@@ -134,8 +134,25 @@
   transition: color 120ms ease;
 }
 .detail-panel .detail-open-full { background: transparent; border: 0; justify-content: space-between; min-height: 44px; }
-.full-detail-header { padding-inline: var(--detail-gutter); }
+.full-detail-header {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--detail-gutter);
+  padding: calc(var(--gs-panel-inset) / 2) var(--detail-gutter);
+}
+.full-detail-header > div { justify-self: end; text-align: right; }
+.full-detail-header span { margin-top: 0; font: var(--gs-type-caption); }
 .route-back { border: 0; background: transparent; padding-inline: 0; min-height: 44px; }
+.app-shell .detail-back-button {
+  justify-self: start;
+  min-width: 44px;
+  min-height: 44px;
+  font: var(--gs-type-body);
+  font-weight: 500;
+  color: var(--gs-muted);
+}
+.detail-back-button svg { flex: none; }
 .historical-banner { padding-inline: 0; background: transparent; border-inline: 0; }
 .historical-banner button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; border: 0; background: transparent; }
 .astryx-text-input input:focus-visible { outline: none; }
@@ -170,10 +187,8 @@
 @media (min-width: 1181px) {
   .dossier-v2 .dossier-hero dl > div { justify-content: flex-start; }
   .dossier-v2 dt { font-family: var(--gs-sans); letter-spacing: 0; }
-  .dossier-v2 .dossier-hero dl > div:nth-child(2) dd,
   .dossier-v2 .fact-tape dd { font-family: var(--gs-sans); letter-spacing: 0; }
   .dossier-v2 .dossier-block .fact-tape > div:nth-child(n + 3) { grid-column: 1 / -1; }
-  .full-detail-header .route-back { font: 500 13px/1.5 var(--gs-sans); }
   .desktop-detail .detail-heading { justify-content: flex-start; padding: 4px 0 16px; }
   .desktop-detail .detail-kicker { font-size: 13px !important; line-height: 1.5 !important; }
   .recommendation-table .company-column,
@@ -368,7 +383,11 @@
 .app-shell .dossier-v2 .dossier-hero dl { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .app-shell .dossier-v2 .dossier-hero dl>div { grid-column:auto; }
 .app-shell .dossier-v2 .dossier-hero dl>div dd { font-size:16px; }
-.app-shell .dossier-v2 .dossier-hero dl>.dossier-primary-score dd { font-size:26px; }
+.app-shell .dossier-v2 .dossier-hero dl > .dossier-headline-metric dd {
+  font: var(--gs-type-metric);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
 .app-shell .dossier-v2 .provenance-details>summary,.app-shell .calculation-details>summary,.performance-empty-details>summary { display:flex; align-items:center; justify-content:flex-start; gap:8px; list-style:none; }
 .calculation-details>summary::-webkit-details-marker,.performance-empty-details>summary::-webkit-details-marker { display:none; }
 .calculation-details[open]>summary svg,.performance-empty-details[open]>summary svg { transform:rotate(90deg); }
