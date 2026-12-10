@@ -132,23 +132,22 @@
 .radar-checks>div { flex:1; min-width:0; }
 .radar-checks dt { color:var(--gs-muted); font:400 11px/1.5 var(--gs-sans); }
 .radar-checks dd { margin:4px 0 0; font:500 13px/1.5 var(--gs-sans); }
-.overview-radar { padding:18px 0; margin-bottom:24px; border-block:1px solid var(--gs-divider-strong); }
-.overview-radar>header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
-.overview-radar h2 { margin:0; font:600 16px/1.5 var(--gs-sans); }
-.overview-radar button { display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:0; border:0; background:transparent; color:var(--gs-muted); font:500 12px var(--gs-sans); cursor:pointer; }
-.overview-radar button:hover { color:var(--gs-text); }
-.overview-radar-reading { display:flex; align-items:center; gap:24px; margin:8px 0; }
-.overview-radar-score { display:flex; align-items:baseline; gap:6px; }
-.overview-radar-score strong { font:500 36px var(--gs-mono); }
-.overview-radar-score>span { color:var(--gs-muted); font:12px var(--gs-mono); }
-.overview-radar-reading p { margin:4px 0; color:var(--gs-muted); font:12px/1.6 var(--gs-sans); word-break:keep-all; }
-.overview-radar-reading p strong { color:var(--gs-text); font-size:15px; font-weight:500; }
-.overview-radar-reading p span { margin-left:10px; font:11px var(--gs-mono); }
-.overview-radar .overview-radar-notice,.overview-radar .overview-radar-caption { margin:8px 0 0; font:11px/1.6 var(--gs-sans); color:var(--gs-muted); word-break:keep-all; overflow-wrap:anywhere; }
-.overview-radar .overview-radar-notice { color:var(--gs-amber); }
+.overview-radar-body { padding-block:16px; }
+.overview-radar-reading { display:flex; align-items:center; gap:var(--gs-panel-inset); }
+.overview-radar-score { display:flex; flex:none; align-items:baseline; gap:6px; }
+.overview-radar-score strong { font:500 36px/1.2 var(--gs-mono); }
+.overview-radar-score>span { color:var(--gs-muted); font:var(--gs-type-caption); }
+.overview-radar-state { display:grid; gap:4px; min-width:0; }
+.overview-radar-state p { margin:0; }
+.overview-radar-state .radar-event-label,.overview-radar-caption {
+  font:var(--gs-type-caption);
+  color:var(--gs-muted);
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+}
+.overview-radar-caption { margin:8px 0 0; }
 @media(max-width:720px) {
   .radar-direction-card { padding:16px 0; }
-  .overview-radar-reading { gap:16px; }
 }
 
 /* Historical monthly means are an isolated optional encrypted reference. */

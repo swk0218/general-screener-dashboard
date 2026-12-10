@@ -293,11 +293,9 @@
 }
 
 /* Shared section hierarchy and compact text actions (October 2026). */
-.overview-radar-body { padding:16px var(--gs-panel-inset); }
 .radar-updated { display:inline-flex; align-items:center; gap:10px; color:var(--gs-muted); font:11px/1.5 var(--gs-mono); white-space:nowrap; }
 .app-shell .visit-strategy-heading { display:grid; grid-template-columns:auto minmax(0,max-content) 16px minmax(max-content,1fr); align-items:center; gap:10px; }
 .app-shell .visit-strategy-heading small { margin:0; }
-.app-shell .overview-radar button:hover,.app-shell .overview-radar button:focus-visible { color:var(--gs-green); }
 .app-shell .radar-explanation>summary,.app-shell .detail-panel .detail-open-full { justify-content:flex-start; gap:8px; }
 .app-shell .detail-panel .detail-open-full { width:100%; }
 .app-shell .performance-strategy-control { display:block; width:100%; padding-left:0; padding-right:0; }
@@ -409,7 +407,6 @@
   .radar-input-row { grid-template-columns:1fr; gap:8px; }
   .radar-input-row .radar-card-value { align-items:flex-end; flex-direction:column; gap:2px; }
   .radar-input-meaning { margin-top:16px; }
-  .overview-radar>header .radar-updated { flex:none; flex-direction:column; align-items:flex-end; gap:4px; }
   .app-shell .run-header .run-date { display:inline; font:11px var(--gs-mono); color:var(--gs-muted); }
   .app-shell .run-header h1 { display:flex; flex-wrap:wrap; align-items:baseline; gap:12px; }
   .app-shell .performance-panel-header .performance-controls { margin-left:0; width:100%; }
@@ -454,15 +451,12 @@
   .app-shell .topbar { grid-template-columns:minmax(0,1fr) 38px 38px; }
   .app-shell .topbar .mobile-search-trigger { grid-column:2; width:38px; }
   .app-shell .topbar .mobile-lock { grid-column:3; width:38px; }
-  .app-shell .overview-radar-reading { align-items:flex-start; flex-direction:column; gap:4px; }
-  .app-shell .overview-radar-reading .market-insight { margin:4px 0 8px; }
   .app-shell .run-title-row>div { gap:10px; }
   .app-shell .run-title-row h1 { font-size:18px; }
   .app-shell .run-title-row .strategy-descriptor { font-size:12px; }
   .app-shell .selection-view>.selection-filter { margin-inline:16px; }
 }
 
-.app-shell .overview-radar-reading .radar-event-label { margin-left:0; }
 @media(max-width:1180px) {
   .app-shell .selection-view { padding-top:22px; }
   .app-shell .selection-view :is(.screener-mode-bar,.run-header) { margin-inline:20px; }

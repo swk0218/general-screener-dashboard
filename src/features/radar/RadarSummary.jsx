@@ -27,15 +27,21 @@ export function RadarEventLabel({label,kind}) {
 }
 export function RadarSummary({delivery=null,status=undefined,onOpen}) {
   const {data,headline,eventLabel,eventKind,displayScore,updateDate,sourceDate,displayUnavailable,basisDate,freshnessNote}=useRadarPresentation(delivery,status);
-  const score=displayScore;
+  const hasScore=Number.isInteger(displayScore);
   return <section className="overview-radar dashboard-panel" aria-labelledby="overview-radar-title">
     <header><h2 id="overview-radar-title">시장 전환 지수 (Beta)</h2><RadarUpdate date={updateDate} sourceDate={sourceDate} basisDate={basisDate} note={freshnessNote}/></header>
     <div className="overview-radar-body">
       <div className="overview-radar-reading">
-        <div className="overview-radar-score"><strong>{Number.isInteger(score)?score:'—'}</strong><span>/100</span></div>
-        <div><p className="market-insight"><RadarHeadline headline={headline} alert={!displayUnavailable&&Boolean(data?.events.bottom||data?.events.top)}/></p><p><RadarEventLabel label={eventLabel} kind={eventKind}/></p></div>
+        <div className="overview-radar-score" role={hasScore?'img':undefined}
+          aria-label={hasScore?`100점 중 ${displayScore}점`:undefined} aria-hidden={hasScore?undefined:true}>
+          <strong>{hasScore?displayScore:'—'}</strong>{hasScore&&<span>/100</span>}
+        </div>
+        <div className="overview-radar-state">
+          <p className="market-insight"><RadarHeadline headline={headline} alert={!displayUnavailable&&Boolean(data?.events.bottom||data?.events.top)}/></p>
+          <RadarEventLabel label={eventLabel} kind={eventKind}/>
+        </div>
       </div>
-      {!displayUnavailable&&data?.gauge.mixed_strength===1&&Number.isInteger(score)&&<p className="overview-radar-caption">저점·고점 지표가 모두 강합니다.</p>}
+      {!displayUnavailable&&data?.gauge.mixed_strength===1&&hasScore&&<p className="overview-radar-caption">저점·고점 지표가 모두 강합니다.</p>}
     </div>
     <SectionFooter onClick={onOpen}>시장 전환 지수 보기</SectionFooter>
   </section>;
