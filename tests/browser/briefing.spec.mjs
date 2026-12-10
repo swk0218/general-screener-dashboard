@@ -174,6 +174,13 @@ test('daily briefing uses the overview grid, badges and controls', async ({ page
   const evidence = card.getByText('브리핑 근거', { exact: true });
   await page.mouse.move(0, 0);
   const radar = page.locator('.overview-radar');
+  const radarFrame = await radar.evaluate(panel => {
+    const card = panel.getBoundingClientRect();
+    const header = panel.querySelector('header').getBoundingClientRect();
+    const footer = panel.querySelector('footer').getBoundingClientRect();
+    return [header.top - card.top, card.bottom - footer.bottom, header.height];
+  });
+  expect(radarFrame).toEqual([1, 1, (await card.locator('header').boundingBox()).height]);
   const chip = ['height', 'paddingInlineStart', 'borderRadius', 'fontFamily', 'fontSize'];
   expect(await stylesOf(card.locator('.ai-badge'), chip)).toEqual(await stylesOf(card.locator('.update-badge'), chip));
   const action = ['color', 'fontFamily', 'fontSize', 'fontWeight', 'minHeight', 'gap'];

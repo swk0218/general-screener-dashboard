@@ -122,6 +122,15 @@ for(const scenario of ['bottom','top','both','mixed','score-only','invalid']) {
     const summary=page.locator('.overview-radar');await expect(summary).toBeVisible();
     const score=scenario==='invalid'||scenario==='both'?'—':String(packet.gauge.score);
     await expect(summary.locator('.overview-radar-score strong')).toHaveText(score);
+    if (score!=='—') {
+      await expect(summary.getByRole('img',{name:`100점 중 ${score}점`})).toBeVisible();
+      const scoreBox=await summary.locator('.overview-radar-score').boundingBox();
+      const stateBox=await summary.locator('.overview-radar-state').boundingBox();
+      expect(stateBox.x).toBeGreaterThanOrEqual(scoreBox.x+scoreBox.width);
+      expect(stateBox.y).toBeLessThan(scoreBox.y+scoreBox.height);
+    } else {
+      await expect(summary.locator('.overview-radar-score > span')).toHaveCount(0);
+    }
     const issued=['bottom','top','both'].includes(scenario);
     await expect(summary.locator('.radar-event-label .lucide-triangle-alert')).toHaveCount(issued?1:0);
     if(scenario==='score-only'||scenario==='invalid')await expect(summary.locator('.radar-event-label')).toHaveCount(0);
