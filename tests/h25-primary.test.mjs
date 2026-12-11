@@ -21,6 +21,13 @@ test('H25 primary validates its annual reference, states and close deadline',asy
     const packet=primaryFixture(true,true);
     change(packet);assert.throws(()=>validateRadarDelivery(packet));
   }
+  const partial=primaryFixture(false,true);
+  partial.scores.bottom=null;partial.h25.rows.bottom.score=null;
+  Object.assign(partial.gauge,{score:null,level:'UNAVAILABLE',reason:'MISSING_REQUIRED_CONTEXT_INPUT',normalization:{}});
+  assert.equal(validateRadarDelivery(partial).events.top,true);
+  const {radarPresentation}=await import('../src/features/radar/radar-presentation.js');
+  const view=radarPresentation(partial);
+  assert.equal(view.displayScore,null);assert.equal(view.eventKind,'top');assert.equal(view.headline,'고점 경보 발생');
   const changed=primaryFixture();changed.h25.heads.top.q50+=1e-15;
   await assert.rejects(authenticateAnnualHeads(changed),/ANNUAL_HEAD_MISMATCH/);
 });

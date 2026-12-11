@@ -19,9 +19,12 @@ export function validateSignalGauge(value,fail,primary=false) {
   if(t.reason!==undefined&&t.reason!==null&&typeof t.reason!=='string')fail();
   if(g.presentation_computed_at_utc!==undefined&&(!Number.isFinite(Date.parse(g.presentation_computed_at_utc))||Date.parse(g.presentation_computed_at_utc)<Date.parse(o.computed_at_utc)||Date.parse(g.presentation_computed_at_utc)>Date.now()+300000))fail();
   if(g.level==='UNAVAILABLE') {
-    if(e.bottom||e.top||!['MISSING_REQUIRED_CONTEXT_INPUT'].includes(g.reason))fail();
+    if((!primary&&(e.bottom||e.top)) || g.reason!=='MISSING_REQUIRED_CONTEXT_INPUT' || g.score!==null)fail();
+    if(primary)for(const side of ['bottom','top']){
+      if(e[side]&&(value.scores[side]===null||value.scores[side]<refs[side].q90))fail();
+    }
     if(Object.values(value.scores).every(Number.isFinite))fail();
-    if([...Object.values(value.inputs),value.references.vix,value.input_positions?.vix_rank].every(Number.isFinite))fail();
+    if(!primary&&[...Object.values(value.inputs),value.references.vix,value.input_positions?.vix_rank].every(Number.isFinite))fail();
     return;
   }
   for(const side of ['bottom','top']) {

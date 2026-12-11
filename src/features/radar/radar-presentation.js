@@ -1,3 +1,4 @@
+import {isH25} from './h25-primary.js';
 import { validateRadarDelivery } from './radar-contract.js';
 import { observationState, validateObservationStatus } from './observation-status.js';
 
@@ -35,10 +36,11 @@ export function radarPresentation(delivery,status=undefined,now=Date.now()) {
     &&(retainedFailure||awaitingNewInputs)
     &&Date.parse(currentStatus.model_computed_at_utc)<=now+5*60000
     &&Date.parse(currentStatus.input_admitted_at_utc)<=now+5*60000;
-  const displayUnavailable=unavailable||stale&&!retainedScore;
+  const partialEvent=isH25(data)&&unavailable&&(data.events.bottom||data.events.top);
+  const displayUnavailable=(unavailable&&!partialEvent)||stale&&!retainedScore;
   const displayScore=displayUnavailable?null:data?.gauge.score??null;
   const headline=displayUnavailable?'시장 지수를 표시할 수 없습니다'
-    :observation?'관측 점수만 표시':conflict?'저점·고점 경보 동시 발생':LEVEL_COPY[level];
+    :observation?'관측 점수만 표시':conflict?'저점·고점 경보 동시 발생':partialEvent?(data.events.bottom?'저점 경보 발생':'고점 경보 발생'):LEVEL_COPY[level];
   const eventKind=displayUnavailable||observation?'unavailable':conflict?'both':data.events.bottom?'bottom':data.events.top?'top':'none';
   const eventLabel={unavailable:'—',both:'저점·고점 동시 발생',bottom:'저점 경보',top:'고점 경보',none:'경보 없음'}[eventKind];
   // Product surfaces show the dated result, not the latest operational attempt.

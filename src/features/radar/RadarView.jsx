@@ -1,6 +1,6 @@
 import { RadarNews } from "../qualitative/Briefing.jsx";
 import { TriangleAlert, BellOff } from 'lucide-react';
-import {modelLabel} from './h25-primary.js';
+import {modelLabel,isH25} from './h25-primary.js';
 import { SectionDisclosure } from '../../components/SectionElements.jsx';
 import { useRadarPresentation } from './use-radar-presentation.js';
 import { inputGaugeCards, thresholdPosition } from './gauge-model.js';
@@ -20,7 +20,7 @@ function Disclosure({title,children}) {
 
 function DirectionSignal({side,data,unavailable:displayUnavailable,retained}) {
   const title=side==='bottom'?'저점':'고점',detail=data?.native_details?.[side];
-  const unavailable=!data||displayUnavailable||data.gauge.level==='UNAVAILABLE';
+  const unavailable=!data||displayUnavailable||(isH25(data)?data.scores[side]===null:data.gauge.level==='UNAVAILABLE');
   const position=unavailable?null:thresholdPosition(data?.scores?.[side],detail?.threshold);
   const calculated=!unavailable&&data?.operating_status==='DAILY_MODEL_COMPUTED'&&data.controller_evaluated===true&&Boolean(detail);
   const event=!unavailable&&data?.events?.[side]===true;
@@ -54,7 +54,7 @@ export function RadarView({radarNews=null,delivery=null,seasonality=null,status=
     <RadarNews value={radarNews} />
     <section className="radar-gauge dashboard-panel" aria-labelledby="radar-composite-title">
       <header className="radar-score-meta"><h2 id="radar-composite-title">시장 전환 지수 ({modelLabel(data)})</h2><RadarUpdate date={updateDate} sourceDate={sourceDate} basisDate={basisDate} note={freshnessNote}/></header>
-      <div className="radar-hero-content"><MarketGauge score={displayScore} level={displayUnavailable?'표시할 점수 없음':conflict?'두 경보가 함께 나와 단일 점수가 없습니다.':level}/>
+      <div className="radar-hero-content"><MarketGauge score={displayScore} level={displayUnavailable||level==='UNAVAILABLE'?'표시할 점수 없음':conflict?'두 경보가 함께 나와 단일 점수가 없습니다.':level}/>
         <div className="radar-reading"><h3 className="market-insight"><RadarHeadline headline={headline} alert={!displayUnavailable&&Boolean(data?.events.bottom||data?.events.top)}/></h3>
           <dl className="radar-event-summary"><dd><RadarEventLabel label={eventLabel} kind={eventKind}/></dd></dl>
         </div>
