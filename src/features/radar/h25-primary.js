@@ -25,18 +25,29 @@ const sha = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
 export const isH25 = packet => packet?.schema_version === H25_SCHEMA && packet?.model_version === H25_MODEL;
 export const modelLabel = packet => isH25(packet) ? 'H25' : 'Beta';
 
-export async function authenticateAnnualHeads(packet) {
-  const bytes = new ArrayBuffer(32), view = new DataView(bytes);
-  let offset = 0;
-  for (const side of sides) {
-    for (const key of ['q50','q90']) {
-      view.setFloat64(offset, packet.h25.heads[side][key], false);
-      offset += 8;
-    }
-  }
-  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
+// Legacy partial comparisons carry both directional cuts even when no median is displayed.
+const cutPins = Object.freeze({
+  "2023": "bcfe51e50e52ab91aa5780ef97fbb235512ca5de58a2bd541dac9da5c3d891ce",
+  "2024": "cfb223c8d372d868c29f159700be2884b4c658e2b53df0db7cdcc28ef0506185",
+  "2025": "1157556b797fa17eea03dbdeacefdd406fdf598d105cfb74cf77e26a56e2f144",
+  "2026": "4062bbc48377cdbd9049d8b2290dcedf27390a20f4dab38ed5eab1780a540d4d"
+});
+async function authenticateValues(session, values, expected) {
+  if (!values.every(Number.isFinite)) throw Error('H25_ANNUAL_HEAD_MISMATCH');
+  const bytes = new ArrayBuffer(values.length * 8), view = new DataView(bytes);
+  values.forEach((value, i) => view.setFloat64(i * 8, value, false));
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
     n => n.toString(16).padStart(2,'0')).join('');
-  if (hash !== pins[packet.session.slice(0,4)]) throw Error('H25_ANNUAL_HEAD_MISMATCH');
+  if (hash !== expected[session.slice(0,4)]) throw Error('H25_ANNUAL_HEAD_MISMATCH');
+}
+export function authenticateQuantiles(session, heads) {
+  return authenticateValues(session, sides.flatMap(s => [heads?.[s]?.q50, heads?.[s]?.q90]), pins);
+}
+export function authenticateAnnualHeads(packet) {
+  return authenticateQuantiles(packet.session, packet.h25.heads);
+}
+export function authenticateReviewCuts(session, rows) {
+  return authenticateValues(session, sides.map(s => rows?.[s]?.threshold), cutPins);
 }
 
 export function validatePrimary(value, fail) {

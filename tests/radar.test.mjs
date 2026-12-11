@@ -726,7 +726,7 @@ test('authenticated H25 companion round-trips separately from the legacy Radar f
     kdf:'PBKDF2-SHA256',iterations:600000,salt:b.salt,iv:b.iv,ciphertext:b.ciphertext,payload_hash:hash(raw)}));
   const reference='fa0397f88fab903eebbf28e945e129ba0f75a50545d2cf9e91d999509f556ed1';
   const model='H25_study_v7';
-  const rows=Object.fromEntries(['top','bottom'].map(s=>[s,{score:packet.scores[s],threshold:.8,emitted:false,active:false}]));
+  const rows=Object.fromEntries(['top','bottom'].map(s=>[s,{score:packet.scores[s],threshold:SIGNAL_REFERENCES[packet.session.slice(0,4)][s].q90,emitted:false,active:false}]));
   const decision={session:packet.session,model,reference_sha256:reference,eligible:false,rows,
     gauge:{presentation_version:'h25-original-signal-distance-v1',reference_version:reference,score:null,level:'UNAVAILABLE'}};
   const wrap=d=>{
@@ -740,5 +740,8 @@ test('authenticated H25 companion round-trips separately from the legacy Radar f
   assert.deepEqual(await readRadarReview(beta,pass,suffix),{beta:packet,h25:decision});
   await assert.rejects(()=>readRadarReview(Buffer.concat([beta,Buffer.from(' ')]),pass,suffix),/LINEAGE/);
   await assert.rejects(()=>readRadarReview(beta,pass,wrap({...decision,model:'unknown'})),/DECISION/);
+  const altered=structuredClone(decision);
+  altered.rows.top.threshold+=0.01;
+  await assert.rejects(()=>readRadarReview(beta,pass,wrap(altered)),/H25_ANNUAL_HEAD_MISMATCH/);
   await assert.rejects(()=>readRadarReview(beta,'TEST_ONLY_wrong',suffix));
 });

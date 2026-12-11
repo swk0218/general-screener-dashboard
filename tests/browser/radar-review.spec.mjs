@@ -2,6 +2,7 @@ import {test, expect} from '@playwright/test';
 import {createCipheriv, createHash, pbkdf2Sync, randomBytes} from 'node:crypto';
 import {deflateSync} from 'node:zlib';
 import {dailyFixture} from '../fixtures/radar-packets.mjs';
+import {SIGNAL_REFERENCES} from '../../src/features/radar/signal-references.js';
 
 test('legacy Radar and optional encrypted H25 comparison use separate browser views', async ({page}) => {
   const passphrase = 'TEST_ONLY_browser_comparison';
@@ -22,24 +23,33 @@ test('legacy Radar and optional encrypted H25 comparison use separate browser vi
   for(const side of ['top','bottom']) {
     const score=packet.scores[side];
     rows[side]={score,threshold:score,emitted:true,active:true,event_id:model+'/'+packet.session+'/'+side};
-    normalization[side]={q50:score/2,q90:score,native_score:score,proximity:1,excess:0};
+    normalization[side]={...SIGNAL_REFERENCES[packet.session.slice(0,4)][side],native_score:score,proximity:1,excess:0};
   }
   const decision={model,session:packet.session,reference_sha256:reference,eligible:true,rows,
     gauge:{presentation_version:'h25-original-signal-distance-v1',reference_version:reference,score:null,
       level:'CONFLICT',mixed:true,mixed_strength:1,normalization}};
   const body={schema:'h25_parallel_review_v1',model,reference_sha256:reference,publication_performed:false,
     beta_feed_sha256:hash(Buffer.from(beta)),decisions:[decision]};
-  const c=seal(deflateSync(JSON.stringify(body)),'radar_receipt_journal_v1');
-  const review=JSON.stringify({schema:'radar_receipt_envelope_v1',salt:c.salt,nonce:c.iv,
-    ciphertext:c.ciphertext,ciphertext_sha256:c.hash});
+  function encryptReview(value) {
+    const c=seal(deflateSync(JSON.stringify(value)),'radar_receipt_journal_v1');
+    return JSON.stringify({schema:'radar_receipt_envelope_v1',salt:c.salt,nonce:c.iv,
+      ciphertext:c.ciphertext,ciphertext_sha256:c.hash});
+  }
+  const review=encryptReview(body), forged=structuredClone(body);
+  // At q90 a changed median leaves proximity, excess and both issues internally consistent.
+  forged.decisions[0].gauge.normalization.top.q50 += 0.01;
+  const altered=encryptReview(forged);
   await page.goto('/');
   const result=await page.evaluate(async args=>{
     const {readRadarReview}=await import('/src/features/radar/radar-review.js');
     const enc=new TextEncoder(), bytes=enc.encode(args.beta);
     const old=await readRadarReview(bytes,args.passphrase);
     const both=await readRadarReview(bytes,args.passphrase,enc.encode(args.review));
-    return {old:old.h25, same:JSON.stringify(old.beta)===JSON.stringify(both.beta),
+    let rejected=false;
+    try { await readRadarReview(bytes,args.passphrase,enc.encode(args.altered)); }
+    catch (error) { rejected=error.message==='H25_ANNUAL_HEAD_MISMATCH'; }
+    return {old:old.h25, rejected, same:JSON.stringify(old.beta)===JSON.stringify(both.beta),
       score:both.h25.gauge.score, level:both.h25.gauge.level, events:[both.h25.rows.top.emitted,both.h25.rows.bottom.emitted]};
-  },{beta,review,passphrase});
-  expect(result).toEqual({old:null,same:true,score:null,level:'CONFLICT',events:[true,true]});
+  },{beta,review,altered,passphrase});
+  expect(result).toEqual({old:null,rejected:true,same:true,score:null,level:'CONFLICT',events:[true,true]});
 });

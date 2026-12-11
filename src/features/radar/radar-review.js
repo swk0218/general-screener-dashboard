@@ -1,7 +1,8 @@
 import {decryptRadarEnvelope} from './radar-envelope.js';
 import {readReview} from './review-reader.js';
+import {authenticateQuantiles, authenticateReviewCuts, H25_REFERENCE} from './h25-primary.js';
 
-const REF = 'fa0397f88fab903eebbf28e945e129ba0f75a50545d2cf9e91d999509f556ed1';
+const REF = H25_REFERENCE;
 const sides = ['bottom', 'top'];
 const valid = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 const half = n => Math.floor(n + 0.5 + 1e-12);
@@ -40,7 +41,9 @@ export async function readRadarReview(betaBytes, passphrase, reviewBytes = null)
   }
   if (sides.some(s => decision.rows[s].score === null)) {
     if (g.level !== 'UNAVAILABLE' || g.score !== null) fail();
+    await authenticateReviewCuts(decision.session, decision.rows);
   } else {
+    await authenticateQuantiles(decision.session, g.normalization);
     if (!norms.top || !norms.bottom || typeof g.mixed !== 'boolean' || !valid(g.mixed_strength)) fail();
     const b = norms.bottom, t = norms.top;
     if (g.mixed !== (issued.length === 2 || b.p > 0 && t.p > 0) || Math.abs(g.mixed_strength-Math.min(b.p,t.p))>1e-12) fail();
