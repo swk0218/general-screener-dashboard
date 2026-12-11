@@ -1,4 +1,4 @@
-import {isH25,authenticateAnnualHeads,isH25Schedule,sameInstant} from './h25-primary.js';
+import {isH25,authenticateAnnualHeads,isH25Schedule,sameInstant,DAILY_POLICY,DAILY_SCHEDULE} from './h25-primary.js';
 import { validateRadarDelivery } from './radar-contract.js';
 import { validateObservationStatus } from './observation-status.js';
 
@@ -69,7 +69,8 @@ async function loadBoundRadarDelivery(statusUrl,url,passphrase,signal,onStatus,r
   }
   const delivery=await loadRadarDelivery(url,passphrase,signal,expectedCipherHash);
   if(isH25(delivery) || isH25Schedule(status?.schedule)){
-    if(!isH25(delivery) || !expectedCipherHash || !isH25Schedule(status?.schedule)
+    const scheduleMatches = delivery.timing?.policy === DAILY_POLICY ? status?.schedule === DAILY_SCHEDULE : isH25Schedule(status?.schedule);
+    if(!isH25(delivery) || !expectedCipherHash || !scheduleMatches
         || status.source_session!==delivery.session
         || !sameInstant(status.source_market_close_utc,delivery.observation.source_market_close_utc)
         || !sameInstant(status.model_computed_at_utc,delivery.observation.computed_at_utc)

@@ -3,6 +3,8 @@ export const H25_MODEL = 'H25_study_v7';
 export const H25_SCHEMA = 'h25_primary_delivery_v1';
 export const H25_REFERENCE = 'fa0397f88fab903eebbf28e945e129ba0f75a50545d2cf9e91d999509f556ed1';
 export const H25_POLICY = 'H25_CLOSE_PLUS_90_V1';
+export const DAILY_POLICY = 'DAILY_NEXT_OPEN_MINUS_30M_V1';
+export const DAILY_SCHEDULE = 'MON_SAT_1017_1240_UTC';
 export const H25_SCHEDULE = 'XNYS_CLOSE_PLUS_57';
 export const isH25Schedule = value => value === H25_SCHEDULE || value === 'XNYS_CLOSE_PLUS_60';
 const pins = Object.freeze({
@@ -12,6 +14,15 @@ const pins = Object.freeze({
   "2026": "6f262bf7654e65e3e73cd0b7ea3bb66e1238557b41a85f0d53912e7eb7ab002f"
 });
 const sides = ['bottom', 'top'];
+const exchangeTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+});
+function isSessionOpen(text) {
+  const time = Date.parse(text);
+  if (!Number.isFinite(time)) return false;
+  const parts = Object.fromEntries(exchangeTime.formatToParts(time).map(p => [p.type,p.value]));
+  return !['Sat','Sun'].includes(parts.weekday) && parts.hour === '09' && parts.minute === '30' && parts.second === '00';
+}
 function instant(value) {
   const match = typeof value==='string' && /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
   if (!match) return null;
@@ -53,15 +64,28 @@ export function authenticateReviewCuts(session, rows) {
 
 export function validatePrimary(value, fail) {
   const h = value.h25, o = value.observation, t = value.timing, year = value.session.slice(0,4);
+  const regular = t?.policy === DAILY_POLICY;
   if (!h || !Object.hasOwn(pins,year) || h.reference_year !== Number(year) || h.reference_sha256 !== H25_REFERENCE
       || !sha(h.previous_decision_sha256) || !sha(h.decision_sha256) || !Number.isSafeInteger(h.session_index)
-      || value.operating_model !== undefined || t?.eligible !== true || t.reason !== 'WITHIN_H25_CLOSE_PLUS_90'
-      || o?.close90_eligible !== true || o.latest_session_input_missing?.length !== 0) fail();
+      || value.operating_model !== undefined || typeof t?.eligible !== 'boolean' || o?.policy !== t.policy
+      || (!regular && (t.policy !== H25_POLICY || !t.eligible || t.reason !== 'WITHIN_H25_CLOSE_PLUS_90'
+          || o.close90_eligible !== true || o.latest_session_input_missing?.length !== 0))) fail();
   const close = instant(o.source_market_close_utc), deadline = instant(t.deadline_utc);
   const start = instant(t.decision_at_utc), end = instant(o.computed_at_utc), cnn = instant(h.cnn_headline_at_utc);
-  if ([close,deadline,start,end,cnn].some(at=>at===null) || deadline-close !== 5400000000000n
-      || o.source_market_close_utc.slice(0,10) !== value.session || start < close || end < start || end > deadline
-      || cnn < close || cnn > instant(o.source_receipts.CNN.received_at_utc)) fail();
+  if ([close,deadline,start,end,cnn].some(at=>at===null)
+      || o.source_market_close_utc.slice(0,10) !== value.session || start < close || end < start || cnn > instant(o.source_receipts.CNN.received_at_utc)) fail();
+  const researchDeadline = close + 5400000000000n;
+  if (regular) {
+    const open = instant(h.next_session_open_utc), research = h.research_clock;
+    const met = end <= researchDeadline && cnn >= close;
+    if (open === null || !isSessionOpen(h.next_session_open_utc) || open % 1000000000n !== 0n || open <= close || open-close > 7n*86400000000000n || open-deadline !== 1800000000000n
+        || research?.policy !== H25_POLICY || instant(research.deadline_utc) !== researchDeadline
+        || research.clock_met !== met || o.close90_eligible !== met
+        || (t.eligible ? (end > deadline || t.reason !== 'WITHIN_OPERATING_DEADLINE'
+              || o.expected_session !== value.session || o.latest_session_input_missing?.length !== 0)
+          : (!['LATE_RECEIPT_OR_DECISION','OBSERVATION_ONLY','SOURCE_REVISION_REQUIRES_REVIEW'].includes(t.reason)
+             || t.reason === 'LATE_RECEIPT_OR_DECISION' && end <= deadline || value.events.bottom || value.events.top))) fail();
+  } else if (deadline !== researchDeadline || end > deadline || cnn < close) fail();
   const times = ['CNN','SPY','VIX'].map(n => instant(o.source_receipts[n].received_at_utc));
   if (times.some(at => at===null || at < close || at > start) || times.reduce((a,b)=>a>b?a:b) !== instant(o.first_seen_at_utc)) fail();
   for (const side of sides) {

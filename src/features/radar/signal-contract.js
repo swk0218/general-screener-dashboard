@@ -1,11 +1,11 @@
 import {SIGNAL_REFERENCES,REFERENCE_HASH} from './signal-references.js';
-import {H25_POLICY,H25_REFERENCE} from './h25-primary.js';
+import {H25_POLICY,H25_REFERENCE,DAILY_POLICY} from './h25-primary.js';
 export function validateSignalGauge(value,fail,primary=false) {
   const {gauge:g,events:e,timing:t,observation:o}=value;
   const v3=primary||g.presentation_version==='marketradar-signal-distance-v3';
   if(value.controller_evaluated!==true||value.observation_only!==false||value.evidence_ready!==false
     ||(primary?g.presentation_version!=='h25-original-signal-distance-v1':!['marketradar-signal-distance-v2','marketradar-signal-distance-v3'].includes(g.presentation_version))||g.reference_version!==(primary?H25_REFERENCE:REFERENCE_HASH)
-    ||t?.policy!==(primary?H25_POLICY:'DAILY_NEXT_OPEN_MINUS_30M_V1')||o?.policy!==t.policy
+    ||!(primary?[H25_POLICY,DAILY_POLICY]:[DAILY_POLICY]).includes(t?.policy)||o?.policy!==t.policy
     ||typeof t.eligible!=='boolean'||o.historical_first_seen_claimed!==false
     ||!Number.isFinite(Date.parse(t.deadline_utc))||!Number.isFinite(Date.parse(o.computed_at_utc))
     ||Date.parse(o.computed_at_utc)>Date.now()+300000)fail();

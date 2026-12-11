@@ -47,3 +47,45 @@ test('H25 primary validates its annual reference, states and close deadline',asy
   const changed=primaryFixture();changed.h25.heads.top.q50+=1e-15;
   await assert.rejects(authenticateAnnualHeads(changed),/ANNUAL_HEAD_MISMATCH/);
 });
+
+test('ordinary Radar route binds the original H25 display to the regular schedule and keeps the research clock',async t=>{
+  const {createCipheriv,createHash,pbkdf2Sync}=await import('node:crypto');
+  const {loadOptionalRadarDelivery}=await import('../src/features/radar/radar-envelope.js');
+  const {radarPresentation}=await import('../src/features/radar/radar-presentation.js');
+  const {DAILY_POLICY,DAILY_SCHEDULE,H25_POLICY,modelLabel}=await import('../src/features/radar/h25-primary.js');
+  const p=primaryFixture(false,true),o=p.observation,day='2026-03-13';
+  const at=day+'T10:17:00Z',decision=day+'T10:17:15Z',end=day+'T10:17:16Z';
+  Object.assign(o,{policy:DAILY_POLICY,first_seen_at_utc:at,computed_at_utc:end,close90_eligible:false});
+  for(const receipt of Object.values(o.source_receipts))receipt.received_at_utc=at;
+  for(const receipt of Object.values(p.input_metadata))receipt.received_at_utc=at;
+  p.h25.next_session_open_utc=day+'T13:30:00Z';
+  p.h25.research_clock={policy:H25_POLICY,deadline_utc:p.timing.deadline_utc,clock_met:false};
+  p.timing={policy:DAILY_POLICY,reason:'WITHIN_OPERATING_DEADLINE',eligible:true,decision_at_utc:decision,deadline_utc:day+'T13:00:00Z'};
+  const pass='TEST_ONLY_regular_dashboard',hash=x=>createHash('sha256').update(x).digest('hex');
+  const salt=Buffer.alloc(16,4),iv=Buffer.alloc(12,9);
+  const cipher=createCipheriv('aes-256-gcm',pbkdf2Sync(pass,salt,600000,32,'sha256'),iv);
+  cipher.setAAD(Buffer.from('market_radar_v1'));
+  const ciphertext=Buffer.concat([cipher.update(JSON.stringify(p)),cipher.final(),cipher.getAuthTag()]);
+  const feed=JSON.stringify({envelope_version:'market_radar_encrypted_v1',algorithm:'AES-256-GCM',
+    kdf:'PBKDF2-SHA256',iterations:600000,salt:salt.toString('base64'),iv:iv.toString('base64'),
+    ciphertext:ciphertext.toString('base64'),payload_hash:hash(ciphertext),payload_hash_kind:'ciphertext_sha256'});
+  const status={...unavailableEngineStatus(),status:'DATED',source_session:p.session,expected_session:p.session,
+    schedule:DAILY_SCHEDULE,source_market_close_utc:o.source_market_close_utc,
+    input_admitted_at_utc:at,model_computed_at_utc:end,latest_attempt_at_utc:end,
+    next_scheduled_at_utc:day+'T12:40:00Z',engine_result_id:'c'.repeat(64),feed_cipher_sha256:hash(feed),failure_code:null};
+  t.mock.method(globalThis,'fetch',async path=>new Response(path==='/status'?JSON.stringify(status):feed));
+  const loaded=await loadOptionalRadarDelivery('/status','/feed',pass);
+  assert.equal(modelLabel(loaded),'H25');
+  assert.equal(radarPresentation(loaded,status,Date.parse(end)).eventKind,'top');
+  assert.equal(loaded.gauge.score,p.gauge.score);
+  status.schedule='XNYS_CLOSE_PLUS_57';
+  await assert.rejects(loadOptionalRadarDelivery('/status','/feed',pass),/BINDING/);
+  for (const mutate of [
+    p=>{p.h25.research_clock.clock_met=true;},p=>{p.timing.deadline_utc=p.h25.research_clock.deadline_utc;},
+    p=>{p.observation.computed_at_utc=day+'T13:00:00.000001Z';},
+    p=>{p.h25.next_session_open_utc=day+'T10:30:00Z';p.timing.deadline_utc=day+'T10:00:00Z';},
+    p=>{p.h25.heads.top.q90+=.01;}
+  ]){
+    const changed=structuredClone(p);mutate(changed);assert.throws(()=>validateRadarDelivery(changed));
+  }
+});
