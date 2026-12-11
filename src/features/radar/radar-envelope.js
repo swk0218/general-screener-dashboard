@@ -1,4 +1,4 @@
-import {isH25,authenticateAnnualHeads,H25_SCHEDULE} from './h25-primary.js';
+import {isH25,authenticateAnnualHeads,H25_SCHEDULE,sameInstant} from './h25-primary.js';
 import { validateRadarDelivery } from './radar-contract.js';
 import { validateObservationStatus } from './observation-status.js';
 
@@ -71,9 +71,9 @@ async function loadBoundRadarDelivery(statusUrl,url,passphrase,signal,onStatus,r
   if(isH25(delivery) || status?.schedule===H25_SCHEDULE){
     if(!isH25(delivery) || !expectedCipherHash || status?.schedule!==H25_SCHEDULE
         || status.source_session!==delivery.session
-        || Date.parse(status.source_market_close_utc)!==Date.parse(delivery.observation.source_market_close_utc)
-        || Date.parse(status.model_computed_at_utc)!==Date.parse(delivery.observation.computed_at_utc)
-        || Date.parse(status.input_admitted_at_utc)!==Date.parse(delivery.observation.first_seen_at_utc))
+        || !sameInstant(status.source_market_close_utc,delivery.observation.source_market_close_utc)
+        || !sameInstant(status.model_computed_at_utc,delivery.observation.computed_at_utc)
+        || !sameInstant(status.input_admitted_at_utc,delivery.observation.first_seen_at_utc))
       throw new Error('FEED_STATUS_BINDING_MISMATCH');
   }
   // Publish display context only after the status/cipher binding is verified.

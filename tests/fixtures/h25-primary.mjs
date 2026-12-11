@@ -12,6 +12,7 @@ export function primaryFixture(bottom=false,top=false,mixed=false) {
   for(const m of Object.values(p.input_metadata))m.received_at_utc=at;
   p.timing={policy:H25_POLICY,eligible:true,reason:'WITHIN_H25_CLOSE_PLUS_90',
     decision_at_utc:'2026-03-12T20:45:00Z',deadline_utc:'2026-03-12T21:30:00Z'};
+  Object.assign(p.native_details.bottom,{cnn_bottom_score:.95,cnn_bottom_q90:.9});
   p.verification.schema='h25_daily_model_math_v1';p.active={bottom,top};
   p.gauge.reference_version=H25_REFERENCE;p.gauge.presentation_version='h25-original-signal-distance-v1';
   p.h25={reference_year:2026,reference_sha256:H25_REFERENCE,session_index:500,heads:structuredClone(SIGNAL_REFERENCES['2026']),

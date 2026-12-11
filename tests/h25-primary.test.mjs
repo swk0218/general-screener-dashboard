@@ -12,10 +12,10 @@ test('H25 primary validates its annual reference, states and close deadline',asy
   }
   for(const change of [
     p=>{p.h25.rows.bottom.last_external=501;},p=>{p.h25.rows.top.kept_count++;},
-    p=>{p.observation.computed_at_utc='2026-03-12T21:30:00.001Z';},
+    p=>{p.observation.computed_at_utc='2026-03-12T21:30:00.000001Z';},
     p=>{p.timing.deadline_utc='2026-03-12T22:30:00Z';},
     p=>{p.h25.cnn_headline_at_utc='2026-03-12T19:59:59Z';},p=>{p.gauge.score=50;},
-    p=>{p.h25.rows.bottom.event_id=null;},p=>{p.model_version='future';},
+    p=>{p.h25.rows.bottom.event_id=null;},p=>{p.native_details.bottom.cnn_bottom_score=0;},p=>{p.model_version='future';},
     p=>{p.session='2027-03-12';},p=>{p.observation.source_receipts.CNN.received_at_utc='2026-03-12T20:15:00Z';}
   ]){
     const packet=primaryFixture(true,true);

@@ -11,7 +11,16 @@ const pins = Object.freeze({
   "2026": "6f262bf7654e65e3e73cd0b7ea3bb66e1238557b41a85f0d53912e7eb7ab002f"
 });
 const sides = ['bottom', 'top'];
-const instant = v => typeof v === 'string' && /(Z|[+-]\d{2}:\d{2})$/.test(v) ? Date.parse(v) : NaN;
+function instant(value) {
+  const match = typeof value==='string' && /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) return null;
+  const ms = Date.parse(match[1]+match[3]);
+  return Number.isFinite(ms) ? BigInt(ms)*1000000n + BigInt((match[2]||'').padEnd(9,'0')) : null;
+}
+export function sameInstant(left,right) {
+  const a=instant(left);
+  return a!==null && a===instant(right);
+}
 const sha = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
 export const isH25 = packet => packet?.schema_version === H25_SCHEMA && packet?.model_version === H25_MODEL;
 export const modelLabel = packet => isH25(packet) ? 'H25' : 'Beta';
@@ -38,11 +47,11 @@ export function validatePrimary(value, fail) {
       || o?.close90_eligible !== true || o.latest_session_input_missing?.length !== 0) fail();
   const close = instant(o.source_market_close_utc), deadline = instant(t.deadline_utc);
   const start = instant(t.decision_at_utc), end = instant(o.computed_at_utc), cnn = instant(h.cnn_headline_at_utc);
-  if (![close,deadline,start,end,cnn].every(Number.isFinite) || deadline-close !== 90*60000
+  if ([close,deadline,start,end,cnn].some(at=>at===null) || deadline-close !== 5400000000000n
       || o.source_market_close_utc.slice(0,10) !== value.session || start < close || end < start || end > deadline
       || cnn < close || cnn > instant(o.source_receipts.CNN.received_at_utc)) fail();
   const times = ['CNN','SPY','VIX'].map(n => instant(o.source_receipts[n].received_at_utc));
-  if (times.some(at => !Number.isFinite(at) || at < close || at > start) || Math.max(...times) !== instant(o.first_seen_at_utc)) fail();
+  if (times.some(at => at===null || at < close || at > start) || times.reduce((a,b)=>a>b?a:b) !== instant(o.first_seen_at_utc)) fail();
   for (const side of sides) {
     const r = h.rows?.[side], ref = h.heads?.[side], d = value.native_details?.[side];
     if (!r || !d || !ref || !Number.isFinite(ref.q50) || !Number.isFinite(ref.q90)
@@ -53,6 +62,9 @@ export function validatePrimary(value, fail) {
         || ![r.used_before,r.kept_count,r.factory_count].every(n => Number.isSafeInteger(n) && n >= 0)
         || r.factory_count > 2 || !Number.isSafeInteger(r.last_external) || r.last_external > h.session_index) fail();
     const age = h.session_index-r.last_external;
+    if (side==='bottom' && r.shadow_new && (!Number.isFinite(d.cnn_bottom_score)||!Number.isFinite(d.cnn_bottom_q90))) fail();
+    const confirmed = side==='top' || d.cnn_bottom_score>=d.cnn_bottom_q90;
+    if (r.factory_emitted !== (r.shadow_new && confirmed)) fail();
     if (r.active !== (age < 10) || r.hold !== (age >= 1 && age <= 10) || d.shadow_new !== r.shadow_new
         || r.h14_emitted !== (r.factory_emitted && !r.order_veto && r.pullback_pass)
         || (r.factory_emitted && !r.shadow_new) || (r.shadow_new && (r.source_gap || r.score === null || r.score < ref.q90))
