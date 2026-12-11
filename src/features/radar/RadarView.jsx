@@ -1,5 +1,6 @@
 import { RadarNews } from "../qualitative/Briefing.jsx";
 import { TriangleAlert, BellOff } from 'lucide-react';
+import {modelLabel} from './h25-primary.js';
 import { SectionDisclosure } from '../../components/SectionElements.jsx';
 import { useRadarPresentation } from './use-radar-presentation.js';
 import { inputGaugeCards, thresholdPosition } from './gauge-model.js';
@@ -49,10 +50,10 @@ export function RadarView({radarNews=null,delivery=null,seasonality=null,status=
   const {data,observation,conflict,stale,level,headline,eventLabel,eventKind,displayScore,clocks,updateDate,sourceDate,displayUnavailable,basisDate,freshnessNote}=useRadarPresentation(delivery,status);
   const cards=inputGaugeCards(displayUnavailable?null:data),retainedCards=inputGaugeCards(data),daily=data?.operating_status==='DAILY_MODEL_COMPUTED';
   return <section className="secondary-view radar-view">
-    <h1 className="sr-only">시장 신호 (Beta)</h1>
+    <h1 className="sr-only">시장 신호 ({modelLabel(data)})</h1>
     <RadarNews value={radarNews} />
     <section className="radar-gauge dashboard-panel" aria-labelledby="radar-composite-title">
-      <header className="radar-score-meta"><h2 id="radar-composite-title">시장 전환 지수 (Beta)</h2><RadarUpdate date={updateDate} sourceDate={sourceDate} basisDate={basisDate} note={freshnessNote}/></header>
+      <header className="radar-score-meta"><h2 id="radar-composite-title">시장 전환 지수 ({modelLabel(data)})</h2><RadarUpdate date={updateDate} sourceDate={sourceDate} basisDate={basisDate} note={freshnessNote}/></header>
       <div className="radar-hero-content"><MarketGauge score={displayScore} level={displayUnavailable?'표시할 점수 없음':conflict?'두 경보가 함께 나와 단일 점수가 없습니다.':level}/>
         <div className="radar-reading"><h3 className="market-insight"><RadarHeadline headline={headline} alert={!displayUnavailable&&Boolean(data?.events.bottom||data?.events.top)}/></h3>
           <dl className="radar-event-summary"><dd><RadarEventLabel label={eventLabel} kind={eventKind}/></dd></dl>

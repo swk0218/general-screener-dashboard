@@ -35,6 +35,7 @@ import { assertDashboardPayload } from "./data/contract.js";
 import { quarantineDashboardPayload } from "./data/payload-quarantine.js";
 import { ReturnComparisonChart } from "./features/performance/ReturnComparisonChart.jsx";
 import { kstDateKey, UpdateBadge, SectionDisclosure, SectionFooter } from "./components/SectionElements.jsx";
+import { modelLabel } from "./features/radar/h25-primary.js";
 import { RadarSummary } from "./features/radar/RadarSummary.jsx";
 import { RadarView } from "./features/radar/RadarView.jsx";
 import { loadSeasonalityDelivery } from "./features/radar/seasonality-envelope.js";
@@ -229,12 +230,12 @@ function BenchmarkComparisonCopy({ benchmarkLabel, excessReturn }) {
   );
 }
 
-function routeDocumentTitle(route) {
+function routeDocumentTitle(route, model) {
   if (route?.view === "detail" && route.symbol) return `${route.symbol} 상세 | GENERAL SCREENER`;
   if (route?.view === "selection") return `${route.strategy || "MLG"} 스크리너 | GENERAL SCREENER`;
   if (route?.view === "performance") return `${route.strategy || "MLG"} 성과 | GENERAL SCREENER`;
   const labels = {
-    radar: "시장 신호 (Beta)",
+    radar: `시장 신호 (${model})`,
     overview: "개요",
     history: "선정 기록",
     methodology: "방법론",
@@ -1668,13 +1669,15 @@ export function Dashboard({ payload, radar, radarStatus, radarNews, seasonality,
       && previousRoute.section !== route.section;
     previousRouteRef.current = route;
     const frame = requestAnimationFrame(() => {
-      document.title = routeDocumentTitle(route);
       if (changedOnlyMethodologySection) return;
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
       mainRef.current?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [route, routeKey]);
+
+  const radarModel = modelLabel(radar);
+  useEffect(() => { document.title = routeDocumentTitle(route, radarModel); }, [route, radarModel]);
 
   const selectStrategy = useCallback((nextStrategy, runId = null, initialQuery = "") => {
     setGlobalQuery("");

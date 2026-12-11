@@ -1,0 +1,63 @@
+// SHA-256 of the four frozen big-endian float64 q50/q90 values for each reviewed year.
+export const H25_MODEL = 'H25_study_v7';
+export const H25_SCHEMA = 'h25_primary_delivery_v1';
+export const H25_REFERENCE = 'fa0397f88fab903eebbf28e945e129ba0f75a50545d2cf9e91d999509f556ed1';
+export const H25_POLICY = 'H25_CLOSE_PLUS_90_V1';
+export const H25_SCHEDULE = 'XNYS_CLOSE_PLUS_60';
+const pins = Object.freeze({
+  "2023": "147c036a737416f14cd768e7c7fbcaaaad386af3d473bf123b71ea47a67a5c89",
+  "2024": "f9301da524fd191e4f7a2600fe1ef42d3af0dc6e9205b33634a8f057837a3ada",
+  "2025": "16ac777c4d87037eae3f340b586b5f9455acc9c16d9762012960000fca73d787",
+  "2026": "6f262bf7654e65e3e73cd0b7ea3bb66e1238557b41a85f0d53912e7eb7ab002f"
+});
+const sides = ['bottom', 'top'];
+const instant = v => typeof v === 'string' && /(Z|[+-]\d{2}:\d{2})$/.test(v) ? Date.parse(v) : NaN;
+const sha = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
+export const isH25 = packet => packet?.schema_version === H25_SCHEMA && packet?.model_version === H25_MODEL;
+export const modelLabel = packet => isH25(packet) ? 'H25' : 'Beta';
+
+export async function authenticateAnnualHeads(packet) {
+  const bytes = new ArrayBuffer(32), view = new DataView(bytes);
+  let offset = 0;
+  for (const side of sides) {
+    for (const key of ['q50','q90']) {
+      view.setFloat64(offset, packet.h25.heads[side][key], false);
+      offset += 8;
+    }
+  }
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
+    n => n.toString(16).padStart(2,'0')).join('');
+  if (hash !== pins[packet.session.slice(0,4)]) throw Error('H25_ANNUAL_HEAD_MISMATCH');
+}
+
+export function validatePrimary(value, fail) {
+  const h = value.h25, o = value.observation, t = value.timing, year = value.session.slice(0,4);
+  if (!h || !Object.hasOwn(pins,year) || h.reference_year !== Number(year) || h.reference_sha256 !== H25_REFERENCE
+      || !sha(h.previous_decision_sha256) || !sha(h.decision_sha256) || !Number.isSafeInteger(h.session_index)
+      || value.operating_model !== undefined || t?.eligible !== true || t.reason !== 'WITHIN_H25_CLOSE_PLUS_90'
+      || o?.close90_eligible !== true || o.latest_session_input_missing?.length !== 0) fail();
+  const close = instant(o.source_market_close_utc), deadline = instant(t.deadline_utc);
+  const start = instant(t.decision_at_utc), end = instant(o.computed_at_utc), cnn = instant(h.cnn_headline_at_utc);
+  if (![close,deadline,start,end,cnn].every(Number.isFinite) || deadline-close !== 90*60000
+      || o.source_market_close_utc.slice(0,10) !== value.session || start < close || end < start || end > deadline
+      || cnn < close || cnn > instant(o.source_receipts.CNN.received_at_utc)) fail();
+  const times = ['CNN','SPY','VIX'].map(n => instant(o.source_receipts[n].received_at_utc));
+  if (times.some(at => !Number.isFinite(at) || at < close || at > start) || Math.max(...times) !== instant(o.first_seen_at_utc)) fail();
+  for (const side of sides) {
+    const r = h.rows?.[side], ref = h.heads?.[side], d = value.native_details?.[side];
+    if (!r || !d || !ref || !Number.isFinite(ref.q50) || !Number.isFinite(ref.q90)
+        || ref.q50 < 0 || ref.q50 >= ref.q90 || ref.q90 >= 1 || r.threshold !== ref.q90 || d.threshold !== ref.q90
+        || r.score !== value.scores[side] || r.active !== value.active[side] || r.emitted !== value.events[side]
+        || !['factory_emitted','order_veto','pullback_pass','h14_emitted','h25_veto','shadow_new','hold','source_gap']
+          .every(key => typeof r[key] === 'boolean')
+        || ![r.used_before,r.kept_count,r.factory_count].every(n => Number.isSafeInteger(n) && n >= 0)
+        || r.factory_count > 2 || !Number.isSafeInteger(r.last_external) || r.last_external > h.session_index) fail();
+    const age = h.session_index-r.last_external;
+    if (r.active !== (age < 10) || r.hold !== (age >= 1 && age <= 10) || d.shadow_new !== r.shadow_new
+        || r.h14_emitted !== (r.factory_emitted && !r.order_veto && r.pullback_pass)
+        || (r.factory_emitted && !r.shadow_new) || (r.shadow_new && (r.source_gap || r.score === null || r.score < ref.q90))
+        || r.emitted !== (r.h14_emitted && r.used_before === 0) || r.h25_veto !== (r.h14_emitted && !r.emitted)
+        || r.kept_count !== r.used_before + Number(r.emitted) || (r.emitted && age !== 0)
+        || r.event_id !== (r.emitted ? H25_MODEL+'/'+value.session+'/'+side : null)) fail();
+  }
+}

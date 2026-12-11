@@ -1,3 +1,4 @@
+import {isH25,authenticateAnnualHeads,H25_SCHEDULE} from './h25-primary.js';
 import { validateRadarDelivery } from './radar-contract.js';
 import { validateObservationStatus } from './observation-status.js';
 
@@ -21,6 +22,10 @@ export async function decryptRadarEnvelope(envelope,passphrase) {
   const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',digestInput))].map(byte=>byte.toString(16).padStart(2,'0')).join('');
   if(hash!==envelope.payload_hash)throw new Error('RADAR_HASH_MISMATCH');
   const delivery=validateRadarDelivery(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plaintext)));
+  if(isH25(delivery)){
+    if(envelope.payload_hash_kind!=='ciphertext_sha256')throw new Error('H25_CIPHERTEXT_HASH_REQUIRED');
+    await authenticateAnnualHeads(delivery);
+  }
   if(delivery.operating_status==='OBSERVATION_COMPUTED'&&envelope.payload_hash_kind!=='ciphertext_sha256')throw new Error('OBSERVATION_REQUIRES_CIPHERTEXT_HASH');
   return delivery;
 }
@@ -63,6 +68,14 @@ async function loadBoundRadarDelivery(statusUrl,url,passphrase,signal,onStatus,r
     }
   }
   const delivery=await loadRadarDelivery(url,passphrase,signal,expectedCipherHash);
+  if(isH25(delivery) || status?.schedule===H25_SCHEDULE){
+    if(!isH25(delivery) || !expectedCipherHash || status?.schedule!==H25_SCHEDULE
+        || status.source_session!==delivery.session
+        || Date.parse(status.source_market_close_utc)!==Date.parse(delivery.observation.source_market_close_utc)
+        || Date.parse(status.model_computed_at_utc)!==Date.parse(delivery.observation.computed_at_utc)
+        || Date.parse(status.input_admitted_at_utc)!==Date.parse(delivery.observation.first_seen_at_utc))
+      throw new Error('FEED_STATUS_BINDING_MISMATCH');
+  }
   // Publish display context only after the status/cipher binding is verified.
   // Keep the decrypted immutable packet and the legacy return contract intact.
   onStatus?.(status);

@@ -1,3 +1,4 @@
+import {H25_SCHEDULE} from './h25-primary.js';
 export const ENGINE_STATUS_KEYS=['schema_version','producer_repository','producer_revision','status','source_session','expected_session','source_market_close_utc','input_admitted_at_utc','model_computed_at_utc','latest_attempt_at_utc','http_capture_completed_at_utc','next_scheduled_at_utc','schedule','failure_code','historical_first_seen_claimed','feed_cipher_sha256','built_at_utc','published_at_utc','publication_receipt_result_id','publication_deployment_id','engine_result_id'];
 const hash=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
 export function unavailableEngineStatus(reason='ENGINE_STATUS_UNAVAILABLE'){
@@ -8,7 +9,7 @@ export function unavailableEngineStatus(reason='ENGINE_STATUS_UNAVAILABLE'){
 }
 export function validateEngineStatus(value){
   if(value?.schema_version!=='radar_engine_status_v1'||Object.keys(value).filter(key=>key!=='last_successful_refresh').sort().join('|')!==[...ENGINE_STATUS_KEYS].sort().join('|')
-    ||value.producer_repository!=='swk0218/MarketRadar'||value.schedule!=='MON_SAT_1017_1240_UTC'
+    ||value.producer_repository!=='swk0218/MarketRadar'||!['MON_SAT_1017_1240_UTC',H25_SCHEDULE].includes(value.schedule)
     ||!['DATED','STALE','FAILED','UNAVAILABLE'].includes(value.status)
     ||value.historical_first_seen_claimed!==false)throw new Error('INVALID_ENGINE_STATUS');
   if(value.failure_code!==null&&(typeof value.failure_code!=='string'||!value.failure_code.trim())
