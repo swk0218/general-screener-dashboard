@@ -705,3 +705,40 @@ test('one source-date badge omits the visible year and never substitutes refresh
     assert.match(priority,/>11\.02 Data<\/time>/);
   }finally{await server.close();}
 });
+
+// The optional comparison adds no fetches to the normal Radar route.
+test('authenticated H25 companion round-trips separately from the legacy Radar feed',async()=>{
+  const {readRadarReview}=await import('../src/features/radar/radar-review.js');
+  const {createCipheriv,createHash,pbkdf2Sync,randomBytes}=await import('node:crypto');
+  const {deflateSync}=await import('node:zlib');
+  const pass='TEST_ONLY_H25_dashboard';
+  const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+  const seal=(plain,aad)=>{
+    const salt=randomBytes(16),iv=randomBytes(12);
+    const c=createCipheriv('aes-256-gcm',pbkdf2Sync(pass,salt,600000,32,'sha256'),iv);
+    c.setAAD(Buffer.from(aad));
+    const body=Buffer.concat([c.update(plain),c.final(),c.getAuthTag()]);
+    return {salt:salt.toString('base64'),iv:iv.toString('base64'),ciphertext:body.toString('base64'),hash:hash(body)};
+  };
+  const packet=unavailableDailyFixture(), raw=Buffer.from(JSON.stringify(packet));
+  const b=seal(raw,'market_radar_v1');
+  const beta=Buffer.from(JSON.stringify({envelope_version:'market_radar_encrypted_v1',algorithm:'AES-256-GCM',
+    kdf:'PBKDF2-SHA256',iterations:600000,salt:b.salt,iv:b.iv,ciphertext:b.ciphertext,payload_hash:hash(raw)}));
+  const reference='fa0397f88fab903eebbf28e945e129ba0f75a50545d2cf9e91d999509f556ed1';
+  const model='H25_study_v7';
+  const rows=Object.fromEntries(['top','bottom'].map(s=>[s,{score:packet.scores[s],threshold:.8,emitted:false,active:false}]));
+  const decision={session:packet.session,model,reference_sha256:reference,eligible:false,rows,
+    gauge:{presentation_version:'h25-original-signal-distance-v1',reference_version:reference,score:null,level:'UNAVAILABLE'}};
+  const wrap=d=>{
+    const body={schema:'h25_parallel_review_v1',model,reference_sha256:reference,beta_feed_sha256:hash(beta),
+      publication_performed:false,decisions:[d]};
+    const c=seal(deflateSync(JSON.stringify(body)),'radar_receipt_journal_v1');
+    return Buffer.from(JSON.stringify({schema:'radar_receipt_envelope_v1',salt:c.salt,nonce:c.iv,ciphertext:c.ciphertext,ciphertext_sha256:c.hash}));
+  };
+  const suffix=wrap(decision);
+  assert.deepEqual(await readRadarReview(beta,pass),{beta:packet,h25:null});
+  assert.deepEqual(await readRadarReview(beta,pass,suffix),{beta:packet,h25:decision});
+  await assert.rejects(()=>readRadarReview(Buffer.concat([beta,Buffer.from(' ')]),pass,suffix),/LINEAGE/);
+  await assert.rejects(()=>readRadarReview(beta,pass,wrap({...decision,model:'unknown'})),/DECISION/);
+  await assert.rejects(()=>readRadarReview(beta,'TEST_ONLY_wrong',suffix));
+});
