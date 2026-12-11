@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateRadarDelivery} from '../src/features/radar/radar-contract.js';
 import {authenticateAnnualHeads} from '../src/features/radar/h25-primary.js';
-import {primaryFixture} from './fixtures/h25-primary.mjs';
+import {unavailableEngineStatus} from '../src/features/radar/observation-status.js';
+import {primaryFixture,partialPrimaryFixture} from './fixtures/h25-primary.mjs';
 
 test('H25 primary validates its annual reference, states and close deadline',async()=>{
   for(const args of [[false,false,false],[true,false,false],[false,true,false],[true,true,false],[false,false,true]]){
@@ -21,13 +22,25 @@ test('H25 primary validates its annual reference, states and close deadline',asy
     const packet=primaryFixture(true,true);
     change(packet);assert.throws(()=>validateRadarDelivery(packet));
   }
-  const partial=primaryFixture(false,true);
-  partial.scores.bottom=null;partial.h25.rows.bottom.score=null;
-  Object.assign(partial.gauge,{score:null,level:'UNAVAILABLE',reason:'MISSING_REQUIRED_CONTEXT_INPUT',normalization:{}});
+  const partial=partialPrimaryFixture();
   assert.equal(validateRadarDelivery(partial).events.top,true);
   const {radarPresentation}=await import('../src/features/radar/radar-presentation.js');
   const view=radarPresentation(partial);
   assert.equal(view.displayScore,null);assert.equal(view.eventKind,'top');assert.equal(view.headline,'고점 경보 발생');
+  for(const side of ['bottom','top']){
+    const p=partialPrimaryFixture(side),o=p.observation,now=Date.parse('2026-03-13T12:00:00Z');
+    for(const state of ['FAILED','STALE']){
+      const status={...unavailableEngineStatus(),status:state,failure_code:state==='FAILED'?'SOURCE_FETCH_FAILED':null,
+        source_session:p.session,expected_session:'2026-03-13',schedule:'XNYS_CLOSE_PLUS_60',
+        input_admitted_at_utc:o.first_seen_at_utc,model_computed_at_utc:o.computed_at_utc,
+        latest_attempt_at_utc:'2026-03-13T10:00:00Z',next_scheduled_at_utc:'2026-03-13T21:00:00Z',
+        engine_result_id:'c'.repeat(64),feed_cipher_sha256:'d'.repeat(64)};
+      const retained=radarPresentation(p,status,now);
+      assert.equal(retained.eventKind,side);assert.equal(retained.displayScore,null);
+      assert.equal(retained.stale,true);assert.equal(retained.freshnessNote,'이전 자료 유지');
+      assert.equal(radarPresentation(p,{...status,source_session:'2026-03-11'},now).eventKind,'unavailable');
+    }
+  }
   const changed=primaryFixture();changed.h25.heads.top.q50+=1e-15;
   await assert.rejects(authenticateAnnualHeads(changed),/ANNUAL_HEAD_MISMATCH/);
 });

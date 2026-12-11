@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {randomBytes,pbkdf2Sync,createCipheriv,createHash} from 'node:crypto';
 import {encryptEnvelope} from '../../src/crypto/envelope.js';
-import {primaryFixture} from '../fixtures/h25-primary.mjs';
+import {primaryFixture,partialPrimaryFixture} from '../fixtures/h25-primary.mjs';
 import {dailyFixture} from '../fixtures/radar-packets.mjs';
 import {unavailableEngineStatus} from '../../src/features/radar/observation-status.js';
 
@@ -34,8 +34,9 @@ async function expectDataDate(scope,basis='2026-03-12') {
 
 
 test('ordinary unlock shows the H25 primary on both surfaces and reopens the forward Beta feed',async({page})=>{
-  let packet=primaryFixture(true,true), encrypted=encryptRadar(packet);
-  const status=()=>({...unavailableEngineStatus(),failure_code:null,status:'DATED',source_session:packet.session,expected_session:packet.session,
+  let packet=primaryFixture(true,true), encrypted=encryptRadar(packet), state='DATED';
+  const status=()=>({...unavailableEngineStatus(),failure_code:state==='FAILED'?'SOURCE_FETCH_FAILED':null,status:state,
+    source_session:packet.session,expected_session:state==='DATED'?packet.session:'2026-03-13',
     schedule:packet.h25?'XNYS_CLOSE_PLUS_60':'MON_SAT_1017_1240_UTC',
     input_admitted_at_utc:packet.observation.first_seen_at_utc,model_computed_at_utc:packet.observation.computed_at_utc,
     source_market_close_utc:packet.observation.source_market_close_utc||'2026-03-12T20:00:00Z',
@@ -58,6 +59,17 @@ test('ordinary unlock shows the H25 primary on both surfaces and reopens the for
   await expect(detail.getByRole('heading',{name:'시장 전환 지수 (H25)'})).toBeVisible();
   await expect(detail.locator('.radar-direction-card [role=alert]')).toHaveCount(2);
   await expect(page).toHaveTitle(/H25/);
+  packet=partialPrimaryFixture(); encrypted=encryptRadar(packet);
+  for(const next of ['FAILED','STALE']){
+    state=next;
+    await page.locator('button[aria-label="스크리너 잠금"]:visible').first().click();
+    await unlock();
+    await expect(detail.locator('.radar-headline')).toHaveText('고점 경보 발생');
+    await expect(detail.locator('.radar-direction-card.is-issued')).toHaveCount(1);
+    await expect(detail.locator('.radar-direction-card [role=alert]')).toHaveCount(0);
+    await expect(detail.locator('.radar-dial-needle')).toHaveCount(0);
+  }
+  state='DATED';
   await page.locator('button[aria-label="스크리너 잠금"]:visible').first().click();
   packet=dailyFixture(); encrypted=encryptRadar(packet);
   await unlock();

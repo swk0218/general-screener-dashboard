@@ -25,3 +25,11 @@ export function primaryFixture(bottom=false,top=false,mixed=false) {
   }
   return p;
 }
+
+export function partialPrimaryFixture(side='top') {
+  const p=primaryFixture(side==='bottom',side==='top'), missing=side==='top'?'bottom':'top';
+  p.scores[missing]=null;
+  p.h25.rows[missing].score=null;
+  Object.assign(p.gauge,{score:null,level:'UNAVAILABLE',reason:'MISSING_REQUIRED_CONTEXT_INPUT',normalization:{}});
+  return p;
+}
