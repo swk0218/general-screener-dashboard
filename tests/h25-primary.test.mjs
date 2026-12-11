@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateRadarDelivery} from '../src/features/radar/radar-contract.js';
-import {authenticateAnnualHeads} from '../src/features/radar/h25-primary.js';
+import {authenticateAnnualHeads,isH25Schedule} from '../src/features/radar/h25-primary.js';
 import {unavailableEngineStatus} from '../src/features/radar/observation-status.js';
 import {primaryFixture,partialPrimaryFixture} from './fixtures/h25-primary.mjs';
 
@@ -31,7 +31,7 @@ test('H25 primary validates its annual reference, states and close deadline',asy
     const p=partialPrimaryFixture(side),o=p.observation,now=Date.parse('2026-03-13T12:00:00Z');
     for(const state of ['FAILED','STALE']){
       const status={...unavailableEngineStatus(),status:state,failure_code:state==='FAILED'?'SOURCE_FETCH_FAILED':null,
-        source_session:p.session,expected_session:'2026-03-13',schedule:'XNYS_CLOSE_PLUS_60',
+        source_session:p.session,expected_session:'2026-03-13',schedule:'XNYS_CLOSE_PLUS_57',
         input_admitted_at_utc:o.first_seen_at_utc,model_computed_at_utc:o.computed_at_utc,
         latest_attempt_at_utc:'2026-03-13T10:00:00Z',next_scheduled_at_utc:'2026-03-13T21:00:00Z',
         engine_result_id:'c'.repeat(64),feed_cipher_sha256:'d'.repeat(64)};
@@ -41,6 +41,9 @@ test('H25 primary validates its annual reference, states and close deadline',asy
       assert.equal(radarPresentation(p,{...status,source_session:'2026-03-11'},now).eventKind,'unavailable');
     }
   }
+  assert.equal(isH25Schedule('XNYS_CLOSE_PLUS_57'),true);
+  assert.equal(isH25Schedule('XNYS_CLOSE_PLUS_60'),true);
+  assert.equal(isH25Schedule('XNYS_CLOSE_PLUS_90'),false);
   const changed=primaryFixture();changed.h25.heads.top.q50+=1e-15;
   await assert.rejects(authenticateAnnualHeads(changed),/ANNUAL_HEAD_MISMATCH/);
 });

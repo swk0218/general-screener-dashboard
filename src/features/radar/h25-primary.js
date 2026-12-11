@@ -3,7 +3,8 @@ export const H25_MODEL = 'H25_study_v7';
 export const H25_SCHEMA = 'h25_primary_delivery_v1';
 export const H25_REFERENCE = 'fa0397f88fab903eebbf28e945e129ba0f75a50545d2cf9e91d999509f556ed1';
 export const H25_POLICY = 'H25_CLOSE_PLUS_90_V1';
-export const H25_SCHEDULE = 'XNYS_CLOSE_PLUS_60';
+export const H25_SCHEDULE = 'XNYS_CLOSE_PLUS_57';
+export const isH25Schedule = value => value === H25_SCHEDULE || value === 'XNYS_CLOSE_PLUS_60';
 const pins = Object.freeze({
   "2023": "147c036a737416f14cd768e7c7fbcaaaad386af3d473bf123b71ea47a67a5c89",
   "2024": "f9301da524fd191e4f7a2600fe1ef42d3af0dc6e9205b33634a8f057837a3ada",

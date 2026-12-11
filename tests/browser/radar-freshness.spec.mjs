@@ -37,7 +37,7 @@ test('ordinary unlock shows the H25 primary on both surfaces and reopens the for
   let packet=primaryFixture(true,true), encrypted=encryptRadar(packet), state='DATED';
   const status=()=>({...unavailableEngineStatus(),failure_code:state==='FAILED'?'SOURCE_FETCH_FAILED':null,status:state,
     source_session:packet.session,expected_session:state==='DATED'?packet.session:'2026-03-13',
-    schedule:packet.h25?'XNYS_CLOSE_PLUS_60':'MON_SAT_1017_1240_UTC',
+    schedule:packet.h25?(state==='FAILED'?'XNYS_CLOSE_PLUS_60':'XNYS_CLOSE_PLUS_57'):'MON_SAT_1017_1240_UTC',
     input_admitted_at_utc:packet.observation.first_seen_at_utc,model_computed_at_utc:packet.observation.computed_at_utc,
     source_market_close_utc:packet.observation.source_market_close_utc||'2026-03-12T20:00:00Z',
     latest_attempt_at_utc:packet.observation.computed_at_utc,next_scheduled_at_utc:'2026-03-13T21:00:00Z',
