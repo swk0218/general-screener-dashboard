@@ -1,10 +1,11 @@
 import {SIGNAL_REFERENCES,REFERENCE_HASH} from './signal-references.js';
-export function validateSignalGauge(value,fail) {
+import {H25_POLICY,H25_REFERENCE,DAILY_POLICY} from './h25-primary.js';
+export function validateSignalGauge(value,fail,primary=false) {
   const {gauge:g,events:e,timing:t,observation:o}=value;
-  const v3=g.presentation_version==='marketradar-signal-distance-v3';
+  const v3=primary||g.presentation_version==='marketradar-signal-distance-v3';
   if(value.controller_evaluated!==true||value.observation_only!==false||value.evidence_ready!==false
-    ||!['marketradar-signal-distance-v2','marketradar-signal-distance-v3'].includes(g.presentation_version)||g.reference_version!==REFERENCE_HASH
-    ||t?.policy!=='DAILY_NEXT_OPEN_MINUS_30M_V1'||o?.policy!==t.policy
+    ||(primary?g.presentation_version!=='h25-original-signal-distance-v1':!['marketradar-signal-distance-v2','marketradar-signal-distance-v3'].includes(g.presentation_version))||g.reference_version!==(primary?H25_REFERENCE:REFERENCE_HASH)
+    ||!(primary?[H25_POLICY,DAILY_POLICY]:[DAILY_POLICY]).includes(t?.policy)||o?.policy!==t.policy
     ||typeof t.eligible!=='boolean'||o.historical_first_seen_claimed!==false
     ||!Number.isFinite(Date.parse(t.deadline_utc))||!Number.isFinite(Date.parse(o.computed_at_utc))
     ||Date.parse(o.computed_at_utc)>Date.now()+300000)fail();
@@ -13,17 +14,25 @@ export function validateSignalGauge(value,fail) {
     ||Date.parse(t.decision_at_utc)<Date.parse(o.first_seen_at_utc)))fail();
   if((e.bottom||e.top)&&!t.eligible)fail();
   const referenceYear=value.session>='2027-01-01' && value.operating_model?.policy==='HOLD_LAST_APPROVED_HEAD_2026_V1' && value.operating_model.parameter_year===2026 && value.operating_model.reference_year===2026 ? '2026' : value.session.slice(0,4);
-  const n=g.normalization, refs=SIGNAL_REFERENCES[referenceYear];
+  const n=g.normalization, refs=primary?value.h25.heads:SIGNAL_REFERENCES[referenceYear];
   if(!refs)fail();
   if(t.reason!==undefined&&t.reason!==null&&typeof t.reason!=='string')fail();
   if(g.presentation_computed_at_utc!==undefined&&(!Number.isFinite(Date.parse(g.presentation_computed_at_utc))||Date.parse(g.presentation_computed_at_utc)<Date.parse(o.computed_at_utc)||Date.parse(g.presentation_computed_at_utc)>Date.now()+300000))fail();
-  if(g.level==='UNAVAILABLE') {
-    if(e.bottom||e.top||!['MISSING_REQUIRED_CONTEXT_INPUT'].includes(g.reason))fail();
+  const unavailable=g.level==='UNAVAILABLE';
+  if(unavailable) {
+    if((!primary&&(e.bottom||e.top)) || g.reason!=='MISSING_REQUIRED_CONTEXT_INPUT' || g.score!==null)fail();
+    if(primary)for(const side of ['bottom','top']){
+      if(e[side]&&(value.scores[side]===null||value.scores[side]<refs[side].q90))fail();
+    }
     if(Object.values(value.scores).every(Number.isFinite))fail();
-    if([...Object.values(value.inputs),value.references.vix,value.input_positions?.vix_rank].every(Number.isFinite))fail();
-    return;
+    if(!primary&&[...Object.values(value.inputs),value.references.vix,value.input_positions?.vix_rank].every(Number.isFinite))fail();
+    if(!primary)return;
+    if(n!==undefined&&(!n||typeof n!=='object'||Array.isArray(n)
+      ||Object.keys(n).some(s=>s!=='bottom'&&s!=='top')))fail();
   }
   for(const side of ['bottom','top']) {
+    // Partial H25 may have no normalization, or one fully computed side.
+    if(unavailable&&n?.[side]===undefined)continue;
     const r=refs[side],s=value.scores[side],d=value.native_details?.[side];
     if(!d)fail();
     const u=Math.max(0,Math.min(1,(s-r.q50)/(r.q90-r.q50)));
@@ -35,6 +44,7 @@ export function validateSignalGauge(value,fail) {
       ||n[side].conditional_score!==(e[side]?(side==='bottom'?19-Math.floor(19*x+.5+1e-12):80+Math.floor(20*x+.5+1e-12)):(v3?Math.max(20,Math.min(79,Math.floor(50+(side==='bottom'?-30:30)*u+.5+1e-12))):(side==='bottom'?50-Math.floor(30*u+.5+1e-12):50+Math.floor(29*u+.5+1e-12))))
       ||!Array.isArray(d.block_reasons)||d.block_reasons.some(r=>typeof r!=='string'||!r)||e[side]&&(!d.above_threshold||d.vetoed||!d.shadow_new||d.block_reasons.length))fail();
   }
+  if(unavailable)return;
   const b=n.bottom,p=n.top,mixed=b.proximity>0&&p.proximity>0;
   const conflict=e.bottom&&e.top||!v3&&!e.bottom&&!e.top&&mixed;
   if(v3&&(!Number.isFinite(g.mixed_strength)||Math.abs(g.mixed_strength-Math.min(b.proximity,p.proximity))>1e-12))fail();

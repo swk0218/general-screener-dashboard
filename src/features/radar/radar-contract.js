@@ -1,3 +1,4 @@
+import {isH25,validatePrimary} from './h25-primary.js';
 import {OPERATING_POLICY} from './operating-policy.js';
 import {validateSignalGauge} from './signal-contract.js';
 const finite = value => typeof value === 'number' && Number.isFinite(value);
@@ -12,15 +13,17 @@ export const REFERENCE_INPUTS = Object.freeze([['rsi14', 'RSI'], ['vix', 'VIX �
 
 export function validateRadarDelivery(value) {
   const fail = () => { throw new Error('Radar 자료를 확인하지 못했습니다.'); };
-  if (value?.schema_version !== 'frozen_radar_delivery_v1' || value.model_version !== FROZEN_MODEL_VERSION
+  const primary=isH25(value);
+  if ((!primary && (value?.schema_version !== 'frozen_radar_delivery_v1' || value.model_version !== FROZEN_MODEL_VERSION))
     || !/^\d{4}-\d{2}-\d{2}$/.test(value.session || '') || typeof value.evidence_ready !== 'boolean') fail();
   const date = new Date(`${value.session}T00:00:00Z`);
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==value.session) fail();
   if (!value.events || !value.active || !value.gauge || !value.inputs || !value.references) fail();
   const daily=value.operating_status==='DAILY_MODEL_COMPUTED';
+  if(primary&&!daily)fail();
   if(value.operating_model!==undefined && (!daily||value.session<'2027-01-01'))fail();
   if(!daily && value.session>='2027-01-01')fail();
-  if(daily && value.session >= '2027-01-01') {
+  if(daily && !primary && value.session >= '2027-01-01') {
     const p=value.operating_model;
     if(!p||p.policy!=='HOLD_LAST_APPROVED_HEAD_2026_V1'||p.parameter_year!==2026||p.reference_year!==2026
       ||p.session_year!==Number(value.session.slice(0,4))||p.model_version!==value.model_version
@@ -84,7 +87,7 @@ export function validateRadarDelivery(value) {
       ||!['SOURCE_FETCH_FAILED','REVISION_QUARANTINED','PUBLICATION_FAILED','CANONICAL_RECOVERY_FAILED'].includes(o.failure_code)
       ||!/(Z|[+-]\d{2}:\d{2})$/.test(o.last_attempt_at_utc||'')||!Number.isFinite(Date.parse(o.last_attempt_at_utc))
       ||Date.parse(o.last_attempt_at_utc)<Date.parse(o.computed_at_utc)||Date.parse(o.last_attempt_at_utc)>Date.now()+300000))fail();
-    if(v?.schema!==(daily?'daily_model_math_v2':'dated_observation_math_v1')||v.immutable_panel_sha256!=='73cf8db960ccee52b11adce0a39ea2789197bb997ca039fcf8d2d8c5a827f5d8'
+    if(v?.schema!==(primary?'h25_daily_model_math_v1':daily?'daily_model_math_v2':'dated_observation_math_v1')||v.immutable_panel_sha256!=='73cf8db960ccee52b11adce0a39ea2789197bb997ca039fcf8d2d8c5a827f5d8'
       ||v.independent_features!==true||v.raw_hashes_bound!==true||v.exact_session_inputs!==true
       ||v.model_seal_verified!==true||v.controller_evaluated!==daily||v.feature_tolerance!==1e-12
       ||!validDate(o.expected_session)||o.expected_session<value.session
@@ -112,7 +115,8 @@ export function validateRadarDelivery(value) {
         ||Date.parse(m.received_at_utc)>Date.parse(o.computed_at_utc))fail();
     }
   }
-  if(daily)validateSignalGauge(value,fail);
+  if(primary)validatePrimary(value,fail);
+  if(daily)validateSignalGauge(value,fail,primary);
   if(!replay&&!observation&&(!value.evidence_ready||['DATA_HOLD','NO_SIGNAL','SHADOW'].includes(value.operating_status)||value.gauge.data_status==='CACHED_STALE')) {
     if(bottom||top||score!==null||level!=='UNAVAILABLE'||value.scores.bottom!==null||value.scores.top!==null)fail();
   }

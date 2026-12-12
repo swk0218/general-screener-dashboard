@@ -1,3 +1,4 @@
+import {modelLabel} from './h25-primary.js';
 import { BellOff, TriangleAlert } from 'lucide-react';
 import { SectionFooter, UpdateBadge } from '../../components/SectionElements.jsx';
 import { useRadarPresentation } from './use-radar-presentation.js';
@@ -29,7 +30,7 @@ export function RadarSummary({delivery=null,status=undefined,onOpen}) {
   const {data,headline,eventLabel,eventKind,displayScore,updateDate,sourceDate,displayUnavailable,basisDate,freshnessNote}=useRadarPresentation(delivery,status);
   const hasScore=Number.isInteger(displayScore);
   return <section className="overview-radar dashboard-panel" aria-labelledby="overview-radar-title">
-    <header><h2 id="overview-radar-title">시장 전환 지수 (Beta)</h2><RadarUpdate date={updateDate} sourceDate={sourceDate} basisDate={basisDate} note={freshnessNote}/></header>
+    <header><h2 id="overview-radar-title">시장 전환 지수 ({modelLabel(data)})</h2><RadarUpdate date={updateDate} sourceDate={sourceDate} basisDate={basisDate} note={freshnessNote}/></header>
     <div className="overview-radar-body">
       <div className="overview-radar-reading">
         <div className="overview-radar-score" role={hasScore?'img':undefined}

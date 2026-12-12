@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {randomBytes,pbkdf2Sync,createCipheriv,createHash} from 'node:crypto';
 import {encryptEnvelope} from '../../src/crypto/envelope.js';
+import {primaryFixture,partialPrimaryFixture,regularPrimaryFixture} from '../fixtures/h25-primary.mjs';
 import {dailyFixture} from '../fixtures/radar-packets.mjs';
 import {unavailableEngineStatus} from '../../src/features/radar/observation-status.js';
 
@@ -31,6 +32,50 @@ async function expectDataDate(scope,basis='2026-03-12') {
   }
 }
 
+
+test('ordinary unlock shows the H25 primary on both surfaces and reopens the forward Beta feed',async({page})=>{
+  let packet=primaryFixture(true,true), encrypted=encryptRadar(packet), state='DATED';
+  const status=()=>({...unavailableEngineStatus(),failure_code:state==='FAILED'?'SOURCE_FETCH_FAILED':null,status:state,
+    source_session:packet.session,expected_session:state==='DATED'?packet.session:'2026-03-13',
+    schedule:packet.h25?(state==='FAILED'?'XNYS_CLOSE_PLUS_60':'XNYS_CLOSE_PLUS_57'):'MON_SAT_1017_1240_UTC',
+    input_admitted_at_utc:packet.observation.first_seen_at_utc,model_computed_at_utc:packet.observation.computed_at_utc,
+    source_market_close_utc:packet.observation.source_market_close_utc||'2026-03-12T20:00:00Z',
+    latest_attempt_at_utc:packet.observation.computed_at_utc,next_scheduled_at_utc:'2026-03-13T21:00:00Z',
+    feed_cipher_sha256:createHash('sha256').update(encrypted).digest('hex'),engine_result_id:'c'.repeat(64)});
+  await page.clock.install({time:new Date('2026-03-13T12:00:00Z')});
+  await page.route('**/data/payload.enc.json*',r=>r.fulfill({json:payload}));
+  await page.route('**/data/radar-observation.json*',r=>r.fulfill({json:status()}));
+  await page.route('**/data/market-radar.enc.json*',r=>r.fulfill({body:encrypted,contentType:'application/json'}));
+  await page.route('**/data/radar-seasonality.enc.json*',r=>r.fulfill({status:404}));
+  await page.goto('/#/overview');
+  const unlock=async()=>{await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();};
+  await unlock();
+  const summary=page.locator('.overview-radar');
+  await expect(summary.getByRole('heading',{name:'시장 전환 지수 (H25)'})).toBeVisible();
+  await expect(summary.locator('.radar-headline')).toHaveText('저점·고점 경보 동시 발생');
+  await expect(summary.locator('.overview-radar-score strong')).toHaveText('—');
+  await summary.getByText('시장 전환 지수 보기',{exact:true}).click();
+  const detail=page.locator('.radar-view');
+  await expect(detail.getByRole('heading',{name:'시장 전환 지수 (H25)'})).toBeVisible();
+  await expect(detail.locator('.radar-direction-card [role=alert]')).toHaveCount(2);
+  await expect(page).toHaveTitle(/H25/);
+  packet=partialPrimaryFixture(); encrypted=encryptRadar(packet);
+  for(const next of ['FAILED','STALE']){
+    state=next;
+    await page.locator('button[aria-label="스크리너 잠금"]:visible').first().click();
+    await unlock();
+    await expect(detail.locator('.radar-headline')).toHaveText('고점 경보 발생');
+    await expect(detail.locator('.radar-direction-card.is-issued')).toHaveCount(1);
+    await expect(detail.locator('.radar-direction-card [role=alert]')).toHaveCount(0);
+    await expect(detail.locator('.radar-dial-needle')).toHaveCount(0);
+  }
+  state='DATED';
+  await page.locator('button[aria-label="스크리너 잠금"]:visible').first().click();
+  packet=dailyFixture(); encrypted=encryptRadar(packet);
+  await unlock();
+  await expect(page.getByRole('heading',{name:'시장 전환 지수 (Beta)'})).toBeVisible();
+  await expect(page.getByText('저점·고점 경보 동시 발생',{exact:true})).toHaveCount(0);
+});
 
 for(const scenario of ['explicit-stale','status-missing']) {
   test(`summary/detail freshness ${scenario} preserves dated data and lock isolation`,async({page},testInfo)=>{
@@ -248,4 +293,75 @@ for(const updateCase of ['refresh','legacy','unconfirmed','invalid-binding']) te
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await expect(page.locator('.radar-score-meta')).toBeInViewport();
   await page.screenshot({path:testInfo.outputPath(`recovery-provenance-${updateCase}.png`)});
+});
+
+test('regular daily H25 uses its own score and never labels an unreadable feed as Beta',async({page})=>{
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.clock.install({time:new Date('2026-03-13T11:00:00Z')});
+  let packet,encrypted,status='DATED';
+  await page.route('**/data/payload.enc.json*',r=>r.fulfill({json:payload}));
+  await page.route('**/data/radar-seasonality.enc.json*',r=>r.fulfill({status:404}));
+  await page.route('**/data/market-radar.enc.json*',r=>r.fulfill({body:encrypted,contentType:'application/json'}));
+  await page.route('**/data/radar-observation.json*',r=>r.fulfill({json:{
+    ...unavailableEngineStatus(),status,failure_code:status==='FAILED'?'SOURCE_FETCH_FAILED':null,schedule:'MON_SAT_1017_1240_UTC',
+    source_session:packet.session,expected_session:status==='DATED'?packet.session:'2026-03-13',
+    input_admitted_at_utc:packet.observation.first_seen_at_utc,
+    model_computed_at_utc:packet.observation.computed_at_utc,
+    source_market_close_utc:packet.observation.source_market_close_utc ?? '2026-03-12T20:00:00Z',
+    latest_attempt_at_utc:packet.observation.computed_at_utc,next_scheduled_at_utc:'2026-03-13T12:40:00Z',
+    feed_cipher_sha256:createHash('sha256').update(encrypted).digest('hex'),engine_result_id:'c'.repeat(64)
+  }}));
+  await page.goto('/#/overview');
+  const unlock=async value=>{
+    packet=value;
+    encrypted=encryptRadar(packet);
+    await page.locator('input[type=password]').fill(password);
+    await page.locator('button[type=submit]').click();
+  };
+  const lock=()=>page.locator('button[aria-label="스크리너 잠금"]:visible').first().click();
+  await unlock(regularPrimaryFixture());
+  const summary=page.locator('.overview-radar');
+  await expect(summary.locator('h2')).toHaveText('시장 전환 지수 (H25)');
+  await expect(summary.locator('.overview-radar-score strong')).toHaveText('50');
+  await summary.getByText('시장 전환 지수 보기',{exact:true}).click();
+  const detail=page.locator('.radar-view');
+  await expect(detail.locator('#radar-composite-title')).toHaveText('시장 전환 지수 (H25)');
+  for(const [bottom,top,headline] of [[true,false,'저점 경보 발생'],[false,true,'고점 경보 발생'],[true,true,'저점·고점 경보 동시 발생']]){
+    await lock();
+    await unlock(regularPrimaryFixture(bottom,top));
+    await expect(detail.locator('.radar-headline')).toHaveText(headline);
+    await expect(detail.locator('.radar-direction-card [role=alert]')).toHaveCount(Number(bottom)+Number(top));
+    await expect(page).toHaveTitle(/H25/);
+  }
+  for(const [state,side,title] of [['FAILED','bottom','저점 경보 발생'],['STALE','top','고점 경보 발생']]){
+    await lock();
+    status=state;
+    const partial=regularPrimaryFixture(side==='bottom',side==='top'),other=side==='top'?'bottom':'top';
+    partial.scores[other]=partial.h25.rows[other].score=null;
+    delete partial.gauge.normalization[other];
+    Object.assign(partial.gauge,{score:null,level:'UNAVAILABLE',reason:'MISSING_REQUIRED_CONTEXT_INPUT'});
+    await unlock(partial);
+    await expect(detail.locator('.radar-headline')).toHaveText(title);
+    await expectDataDate(detail);
+    await expect(detail.locator('.radar-direction-card.is-issued')).toHaveCount(1);
+    await expect(detail.locator('.radar-direction-card [role=alert]')).toHaveCount(0);
+    await expect(detail.locator('.radar-dial-needle')).toHaveCount(0);
+  }
+  status='DATED';
+  await lock();
+  const invalid=regularPrimaryFixture();
+  invalid.h25.heads.top.q50+=0.01;
+  const response=page.waitForResponse(r=>r.url().includes('/data/market-radar.enc.json'));
+  await unlock(invalid);
+  await response;
+  await expect(detail.locator('.radar-headline')).toHaveText('시장 지수를 표시할 수 없습니다');
+  await expect(detail.locator('#radar-composite-title')).toHaveText('시장 전환 지수 (모델 미확인)');
+  await expect(detail.locator('[role=alert]')).toHaveCount(0);
+  await expect(page).toHaveTitle(/모델 미확인/);
+  await lock();
+  await unlock(dailyFixture());
+  await expect(detail.locator('#radar-composite-title')).toHaveText('시장 전환 지수 (Beta)');
+  await expect(page).toHaveTitle(/Beta/);
+  expect(errors).toEqual([]);
 });
