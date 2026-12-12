@@ -2,7 +2,12 @@
   "schema": "result_publishers_v1",
   "radar": {
     "repository": "swk0218/MarketRadar",
-    "generation": 2,
-    "enabled": true
+    "generation": 3,
+    "enabled": true,
+    "primary_writer": {
+      "model": "H25_study_v7",
+      "input_policy": "DAILY_NEXT_OPEN_MINUS_30M_V1",
+      "anchor_revision": "3a03211d85accbe290bd4988607040a209d9c5c5"
+    }
   }
 }
