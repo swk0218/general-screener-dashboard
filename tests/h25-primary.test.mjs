@@ -83,3 +83,23 @@ test('ordinary Radar route binds the original H25 display to the regular schedul
     const changed=structuredClone(p);mutate(changed);assert.throws(()=>validateRadarDelivery(changed));
   }
 });
+
+test('ordinary one-sided H25 keeps only verified optional normalization',()=>{
+  for(const side of ['bottom','top']){
+    const p=regularPrimaryFixture(side==='bottom',side==='top'),other=side==='bottom'?'top':'bottom';
+    p.scores[other]=p.h25.rows[other].score=null;
+    delete p.gauge.normalization[other];
+    Object.assign(p.gauge,{level:'UNAVAILABLE',score:null,reason:'MISSING_REQUIRED_CONTEXT_INPUT'});
+    assert.equal(validateRadarDelivery(p).events[side],true);
+    for(const key of ['q50','q90','native_score','excess','proximity']){
+      const changed=structuredClone(p);
+      changed.gauge.normalization[side][key]+=1e-10;
+      assert.throws(()=>validateRadarDelivery(changed));
+    }
+    const phantom=structuredClone(p);
+    phantom.gauge.normalization[other]=p.gauge.normalization[side];
+    assert.throws(()=>validateRadarDelivery(phantom));
+    p.gauge.normalization={};
+    assert.equal(validateRadarDelivery(p).events[side],true);
+  }
+});

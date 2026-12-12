@@ -299,13 +299,13 @@ test('regular daily H25 uses its own score and never labels an unreadable feed a
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.clock.install({time:new Date('2026-03-13T11:00:00Z')});
-  let packet,encrypted;
+  let packet,encrypted,status='DATED';
   await page.route('**/data/payload.enc.json*',r=>r.fulfill({json:payload}));
   await page.route('**/data/radar-seasonality.enc.json*',r=>r.fulfill({status:404}));
   await page.route('**/data/market-radar.enc.json*',r=>r.fulfill({body:encrypted,contentType:'application/json'}));
   await page.route('**/data/radar-observation.json*',r=>r.fulfill({json:{
-    ...unavailableEngineStatus(),status:'DATED',failure_code:null,schedule:'MON_SAT_1017_1240_UTC',
-    source_session:packet.session,expected_session:packet.session,
+    ...unavailableEngineStatus(),status,failure_code:status==='FAILED'?'SOURCE_FETCH_FAILED':null,schedule:'MON_SAT_1017_1240_UTC',
+    source_session:packet.session,expected_session:status==='DATED'?packet.session:'2026-03-13',
     input_admitted_at_utc:packet.observation.first_seen_at_utc,
     model_computed_at_utc:packet.observation.computed_at_utc,
     source_market_close_utc:packet.observation.source_market_close_utc ?? '2026-03-12T20:00:00Z',
@@ -334,6 +334,21 @@ test('regular daily H25 uses its own score and never labels an unreadable feed a
     await expect(detail.locator('.radar-direction-card [role=alert]')).toHaveCount(Number(bottom)+Number(top));
     await expect(page).toHaveTitle(/H25/);
   }
+  for(const [state,side,title] of [['FAILED','bottom','저점 경보 발생'],['STALE','top','고점 경보 발생']]){
+    await lock();
+    status=state;
+    const partial=regularPrimaryFixture(side==='bottom',side==='top'),other=side==='top'?'bottom':'top';
+    partial.scores[other]=partial.h25.rows[other].score=null;
+    delete partial.gauge.normalization[other];
+    Object.assign(partial.gauge,{score:null,level:'UNAVAILABLE',reason:'MISSING_REQUIRED_CONTEXT_INPUT'});
+    await unlock(partial);
+    await expect(detail.locator('.radar-headline')).toHaveText(title);
+    await expectDataDate(detail);
+    await expect(detail.locator('.radar-direction-card.is-issued')).toHaveCount(1);
+    await expect(detail.locator('.radar-direction-card [role=alert]')).toHaveCount(0);
+    await expect(detail.locator('.radar-dial-needle')).toHaveCount(0);
+  }
+  status='DATED';
   await lock();
   const invalid=regularPrimaryFixture();
   invalid.h25.heads.top.q50+=0.01;

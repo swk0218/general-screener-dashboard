@@ -18,6 +18,8 @@ export async function readRadarReview(betaBytes, passphrase, reviewBytes = null)
       || decision.gauge?.presentation_version !== 'h25-original-signal-distance-v1'
       || decision.gauge.reference_version !== REF || typeof decision.eligible !== 'boolean') fail();
   const g = decision.gauge, norms = {}, issued = [];
+  if (g.normalization !== undefined && (!g.normalization || typeof g.normalization !== 'object'
+      || Array.isArray(g.normalization) || Object.keys(g.normalization).some(s => !sides.includes(s)))) fail();
   for (const side of sides) {
     const r = decision.rows?.[side], native = beta.scores[side];
     if (!r || typeof r.emitted !== 'boolean' || typeof r.active !== 'boolean' || !valid(r.threshold)) fail();
@@ -26,14 +28,14 @@ export async function readRadarReview(betaBytes, passphrase, reviewBytes = null)
           || r.event_id !== review.model + '/' + decision.session + '/' + side) fail();
       issued.push(side);
     }
+    const n = g.normalization?.[side];
     if (r.score === null || native === null) {
-      if (native !== r.score) fail();
+      if (native !== r.score || n !== undefined) fail();
       continue;
     }
     if (!valid(r.score) || !valid(native) || Math.abs(r.score - native) > 1e-12) fail();
-    // A partial input packet can have no normalization for either side.
-    if (g.level === 'UNAVAILABLE') continue;
-    const n = g.normalization?.[side];
+    // No scalar does not exempt a supplied side from calibration or arithmetic checks.
+    if (g.level === 'UNAVAILABLE' && n === undefined) continue;
     if (!n || !valid(n.q50) || n.q90 !== r.threshold || n.q50 >= n.q90 || n.q90 >= 1) fail();
     norms[side] = {p: clip((r.score-n.q50)/(n.q90-n.q50)), e: clip((r.score-n.q90)/(1-n.q90))};
     if (n.native_score !== r.score || !valid(n.proximity) || !valid(n.excess)
@@ -41,7 +43,7 @@ export async function readRadarReview(betaBytes, passphrase, reviewBytes = null)
   }
   if (sides.some(s => decision.rows[s].score === null)) {
     if (g.level !== 'UNAVAILABLE' || g.score !== null) fail();
-    await authenticateReviewCuts(decision.session, decision.rows);
+    await authenticateReviewCuts(decision.session, decision.rows, g.normalization);
   } else {
     await authenticateQuantiles(decision.session, g.normalization);
     if (!norms.top || !norms.bottom || typeof g.mixed !== 'boolean' || !valid(g.mixed_strength)) fail();

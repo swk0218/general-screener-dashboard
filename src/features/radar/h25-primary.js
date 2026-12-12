@@ -47,6 +47,22 @@ const cutPins = Object.freeze({
   "2025": "1157556b797fa17eea03dbdeacefdd406fdf598d105cfb74cf77e26a56e2f144",
   "2026": "4062bbc48377cdbd9049d8b2290dcedf27390a20f4dab38ed5eab1780a540d4d"
 });
+// The same released float64 pairs as pins, hashed per side. A missing score can
+// stop the producer after it has normalized the other side only.
+const sidePins = Object.freeze({
+  bottom: Object.freeze({
+    "2023": "5ff5a937fc015abd22b4d600bce1232926e8a907128d5c7253ec1f3799bc8623",
+    "2024": "d6895bacc79b2b7f915078e9dc7ed732e2a612f3ca74e4c958f013314eb2c5a6",
+    "2025": "8164baedc859ccf4569b1ff2b53c8705fc89cf2d2bc196aac6de9b639d7b29cb",
+    "2026": "19acce4c2ba4fc90597f9123009eae14850ff3524163037cdfcc04c07f2129ef"
+  }),
+  top: Object.freeze({
+    "2023": "d12f2b9fbdc897e8ff3b47c0db757afc4e64176ee1d0edb467b2955e6173e106",
+    "2024": "1c91c65d14ab1513d3d2b47affaa8b573e161efb2d527684167b38c8c1cb3f1c",
+    "2025": "c0233c6c417bbaf6558c9188a9af5b98f48266dd2c848fd88f8520c65c6409b5",
+    "2026": "f1794e330922f55fa976858ac944ba1f1df5c43c76be927fd7ca7a2f5e23335a"
+  })
+});
 async function authenticateValues(session, values, expected) {
   if (!values.every(Number.isFinite)) throw Error('H25_ANNUAL_HEAD_MISMATCH');
   const bytes = new ArrayBuffer(values.length * 8), view = new DataView(bytes);
@@ -61,8 +77,12 @@ export function authenticateQuantiles(session, heads) {
 export function authenticateAnnualHeads(packet) {
   return authenticateQuantiles(packet.session, packet.h25.heads);
 }
-export function authenticateReviewCuts(session, rows) {
-  return authenticateValues(session, sides.map(s => rows?.[s]?.threshold), cutPins);
+export async function authenticateReviewCuts(session, rows, normalization) {
+  await authenticateValues(session, sides.map(s => rows?.[s]?.threshold), cutPins);
+  for (const side of sides) {
+    const n = normalization?.[side];
+    if (n !== undefined) await authenticateValues(session, [n?.q50, n?.q90], sidePins[side]);
+  }
 }
 
 export function validatePrimary(value, fail) {

@@ -726,17 +726,20 @@ test('authenticated H25 companion round-trips separately from the legacy Radar f
     const body=Buffer.concat([c.update(plain),c.final(),c.getAuthTag()]);
     return {salt:salt.toString('base64'),iv:iv.toString('base64'),ciphertext:body.toString('base64'),hash:hash(body)};
   };
-  const packet=unavailableDailyFixture(), raw=Buffer.from(JSON.stringify(packet));
-  const b=seal(raw,'market_radar_v1');
-  const beta=Buffer.from(JSON.stringify({envelope_version:'market_radar_encrypted_v1',algorithm:'AES-256-GCM',
-    kdf:'PBKDF2-SHA256',iterations:600000,salt:b.salt,iv:b.iv,ciphertext:b.ciphertext,payload_hash:hash(raw)}));
+  const packet=unavailableDailyFixture();
+  function wrapBeta(p){
+    const raw=Buffer.from(JSON.stringify(p)),b=seal(raw,'market_radar_v1');
+    return Buffer.from(JSON.stringify({envelope_version:'market_radar_encrypted_v1',algorithm:'AES-256-GCM',
+      kdf:'PBKDF2-SHA256',iterations:600000,salt:b.salt,iv:b.iv,ciphertext:b.ciphertext,payload_hash:hash(raw)}));
+  }
+  const beta=wrapBeta(packet);
   const reference='fa0397f88fab903eebbf28e945e129ba0f75a50545d2cf9e91d999509f556ed1';
   const model='H25_study_v7';
   const rows=Object.fromEntries(['top','bottom'].map(s=>[s,{score:packet.scores[s],threshold:SIGNAL_REFERENCES[packet.session.slice(0,4)][s].q90,emitted:false,active:false}]));
   const decision={session:packet.session,model,reference_sha256:reference,eligible:false,rows,
     gauge:{presentation_version:'h25-original-signal-distance-v1',reference_version:reference,score:null,level:'UNAVAILABLE'}};
-  const wrap=d=>{
-    const body={schema:'h25_parallel_review_v1',model,reference_sha256:reference,beta_feed_sha256:hash(beta),
+  const wrap=(d,bytes=beta)=>{
+    const body={schema:'h25_parallel_review_v1',model,reference_sha256:reference,beta_feed_sha256:hash(bytes),
       publication_performed:false,decisions:[d]};
     const c=seal(deflateSync(JSON.stringify(body)),'radar_receipt_journal_v1');
     return Buffer.from(JSON.stringify({schema:'radar_receipt_envelope_v1',salt:c.salt,nonce:c.iv,ciphertext:c.ciphertext,ciphertext_sha256:c.hash}));
@@ -750,4 +753,42 @@ test('authenticated H25 companion round-trips separately from the legacy Radar f
   altered.rows.top.threshold+=0.01;
   await assert.rejects(()=>readRadarReview(beta,pass,wrap(altered)),/H25_ANNUAL_HEAD_MISMATCH/);
   await assert.rejects(()=>readRadarReview(beta,'TEST_ONLY_wrong',suffix));
+
+  // A first side may already have normalized values when the other side is missing.
+  for (const side of ['bottom','top']) {
+    const missing=side==='bottom'?'top':'bottom';
+    const live=dailyFixture();
+    const details=structuredClone(live.gauge.normalization[side]);
+    live.inputs.cnn_rank=null;
+    live.scores[missing]=null;
+    Object.assign(live.gauge,{score:null,level:'UNAVAILABLE',reason:'MISSING_REQUIRED_CONTEXT_INPUT',normalization:{}});
+    const bound=wrapBeta(live);
+    const valid=structuredClone(decision);
+    valid.rows[side].score=live.scores[side];
+    valid.gauge.normalization={[side]:details};
+    const read=entry=>readRadarReview(bound,pass,wrap(entry,bound));
+    assert.deepEqual((await read(valid)).h25,valid);
+    for (const field of ['q50','q90']) {
+      const copy=structuredClone(valid);
+      copy.gauge.normalization[side][field]+=1e-10;
+      if(field==='q90')copy.rows[side].threshold=copy.gauge.normalization[side].q90;
+      await assert.rejects(read(copy),/H25_ANNUAL_HEAD_MISMATCH/);
+    }
+    const phantom=structuredClone(valid);
+    phantom.gauge.normalization[missing]=details;
+    await assert.rejects(read(phantom),/H25_REVIEW_DECISION_INVALID/);
+  }
+  // Neutral scores stay internally consistent even with a forged median or cut.
+  const complete=dailyFixture();
+  const full=structuredClone(decision);
+  full.gauge={...complete.gauge,reference_version:reference,presentation_version:decision.gauge.presentation_version};
+  for(const side of ['bottom','top'])full.rows[side].score=complete.scores[side];
+  const bound=wrapBeta(complete);
+  assert.equal((await readRadarReview(bound,pass,wrap(full,bound))).h25.gauge.score,50);
+  for(const field of ['q50','q90']){
+    const forged=structuredClone(full);
+    forged.gauge.normalization.top[field]+=1e-10;
+    if(field==='q90')forged.rows.top.threshold=forged.gauge.normalization.top.q90;
+    await assert.rejects(readRadarReview(bound,pass,wrap(forged,bound)),/H25_ANNUAL_HEAD_MISMATCH/);
+  }
 });
