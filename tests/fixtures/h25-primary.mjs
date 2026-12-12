@@ -1,5 +1,5 @@
 import {dailyFixture} from './radar-packets.mjs';
-import {H25_MODEL,H25_SCHEMA,H25_REFERENCE,H25_POLICY} from '../../src/features/radar/h25-primary.js';
+import {H25_MODEL,H25_SCHEMA,H25_REFERENCE,H25_POLICY,DAILY_POLICY} from '../../src/features/radar/h25-primary.js';
 import {SIGNAL_REFERENCES} from '../../src/features/radar/signal-references.js';
 
 // Synthetic scores. The released 2026 thresholds are already in the legacy dashboard fixtures.
@@ -31,5 +31,17 @@ export function partialPrimaryFixture(side='top') {
   p.scores[missing]=null;
   p.h25.rows[missing].score=null;
   Object.assign(p.gauge,{score:null,level:'UNAVAILABLE',reason:'MISSING_REQUIRED_CONTEXT_INPUT',normalization:{}});
+  return p;
+}
+
+export function regularPrimaryFixture(bottom=false,top=false,mixed=false) {
+  const p=primaryFixture(bottom,top,mixed),o=p.observation,day='2026-03-13';
+  const at=day+'T10:17:00Z',decision=day+'T10:17:15Z',end=day+'T10:17:16Z';
+  Object.assign(o,{policy:DAILY_POLICY,first_seen_at_utc:at,computed_at_utc:end,close90_eligible:false});
+  for(const receipt of Object.values(o.source_receipts))receipt.received_at_utc=at;
+  for(const receipt of Object.values(p.input_metadata))receipt.received_at_utc=at;
+  p.h25.next_session_open_utc=day+'T13:30:00Z';
+  p.h25.research_clock={policy:H25_POLICY,deadline_utc:p.timing.deadline_utc,clock_met:false};
+  p.timing={policy:DAILY_POLICY,reason:'WITHIN_OPERATING_DEADLINE',eligible:true,decision_at_utc:decision,deadline_utc:day+'T13:00:00Z'};
   return p;
 }

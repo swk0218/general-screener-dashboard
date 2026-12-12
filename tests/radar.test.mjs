@@ -105,7 +105,13 @@ test('unavailable packets without native details render missing values without i
     const {RadarView}=await server.ssrLoadModule('/src/features/radar/RadarView.jsx');
     const {createElement}=await import('react');
     const {renderToStaticMarkup}=await import('react-dom/server');
-    for(const packet of [value,null,{...value,native_details:{bottom:null}},{...value,gauge:{...value.gauge,reason:{}}},dailyFixture(false,false,true),dailyFixture(true,true)]) {
+    const invalid = [null, {...value,native_details:{bottom:null}}, {...value,gauge:{...value.gauge,reason:{}}}];
+    for(const packet of invalid) {
+      const html=renderToStaticMarkup(createElement(RadarView,{delivery:packet}));
+      assert.match(html,/시장 신호 \(모델 미확인\)/);
+      assert.doesNotMatch(html,/시장 신호 \(Beta\)/);
+    }
+    for(const packet of [value,dailyFixture(false,false,true),dailyFixture(true,true)]) {
       const html=renderToStaticMarkup(createElement(RadarView,{delivery:packet}));
       assert.match(html,/시장 신호 \(Beta\)/);
       if(packet===value){assert.match(html,/<strong>—<\/strong>/);assert.match(html,/03.12 Data/);assert.doesNotMatch(html,/radar-dial-needle|radar-headline is-normal|경보 없음/);}

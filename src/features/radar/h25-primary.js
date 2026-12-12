@@ -35,7 +35,10 @@ export function sameInstant(left,right) {
 }
 const sha = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
 export const isH25 = packet => packet?.schema_version === H25_SCHEMA && packet?.model_version === H25_MODEL;
-export const modelLabel = packet => isH25(packet) ? 'H25' : 'Beta';
+export function modelLabel(packet) {
+  if (!packet) return '모델 미확인';
+  return isH25(packet) ? 'H25' : 'Beta';
+}
 
 // Legacy partial comparisons carry both directional cuts even when no median is displayed.
 const cutPins = Object.freeze({

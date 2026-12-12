@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {validateRadarDelivery} from '../src/features/radar/radar-contract.js';
 import {authenticateAnnualHeads,isH25Schedule} from '../src/features/radar/h25-primary.js';
 import {unavailableEngineStatus} from '../src/features/radar/observation-status.js';
-import {primaryFixture,partialPrimaryFixture} from './fixtures/h25-primary.mjs';
+import {primaryFixture,partialPrimaryFixture,regularPrimaryFixture} from './fixtures/h25-primary.mjs';
 
 test('H25 primary validates its annual reference, states and close deadline',async()=>{
   for(const args of [[false,false,false],[true,false,false],[false,true,false],[true,true,false],[false,false,true]]){
@@ -52,15 +52,9 @@ test('ordinary Radar route binds the original H25 display to the regular schedul
   const {createCipheriv,createHash,pbkdf2Sync}=await import('node:crypto');
   const {loadOptionalRadarDelivery}=await import('../src/features/radar/radar-envelope.js');
   const {radarPresentation}=await import('../src/features/radar/radar-presentation.js');
-  const {DAILY_POLICY,DAILY_SCHEDULE,H25_POLICY,modelLabel}=await import('../src/features/radar/h25-primary.js');
-  const p=primaryFixture(false,true),o=p.observation,day='2026-03-13';
-  const at=day+'T10:17:00Z',decision=day+'T10:17:15Z',end=day+'T10:17:16Z';
-  Object.assign(o,{policy:DAILY_POLICY,first_seen_at_utc:at,computed_at_utc:end,close90_eligible:false});
-  for(const receipt of Object.values(o.source_receipts))receipt.received_at_utc=at;
-  for(const receipt of Object.values(p.input_metadata))receipt.received_at_utc=at;
-  p.h25.next_session_open_utc=day+'T13:30:00Z';
-  p.h25.research_clock={policy:H25_POLICY,deadline_utc:p.timing.deadline_utc,clock_met:false};
-  p.timing={policy:DAILY_POLICY,reason:'WITHIN_OPERATING_DEADLINE',eligible:true,decision_at_utc:decision,deadline_utc:day+'T13:00:00Z'};
+  const {DAILY_SCHEDULE,modelLabel}=await import('../src/features/radar/h25-primary.js');
+  const p=regularPrimaryFixture(false,true),o=p.observation,day='2026-03-13';
+  const at=o.first_seen_at_utc,end=o.computed_at_utc;
   const pass='TEST_ONLY_regular_dashboard',hash=x=>createHash('sha256').update(x).digest('hex');
   const salt=Buffer.alloc(16,4),iv=Buffer.alloc(12,9);
   const cipher=createCipheriv('aes-256-gcm',pbkdf2Sync(pass,salt,600000,32,'sha256'),iv);
