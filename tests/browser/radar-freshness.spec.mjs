@@ -51,14 +51,14 @@ test('ordinary unlock shows the H25 primary on both surfaces and reopens the for
   const unlock=async()=>{await page.locator('input[type=password]').fill(password);await page.locator('button[type=submit]').click();};
   await unlock();
   const summary=page.locator('.overview-radar');
-  await expect(summary.getByRole('heading',{name:'시장 전환 지수 (H25)'})).toBeVisible();
+  await expect(summary.getByRole('heading',{name:'시장 전환 지수 (Kairos 1)'})).toBeVisible();
   await expect(summary.locator('.radar-headline')).toHaveText('저점·고점 경보 동시 발생');
   await expect(summary.locator('.overview-radar-score strong')).toHaveText('—');
   await summary.getByText('시장 전환 지수 보기',{exact:true}).click();
   const detail=page.locator('.radar-view');
-  await expect(detail.getByRole('heading',{name:'시장 전환 지수 (H25)'})).toBeVisible();
+  await expect(detail.getByRole('heading',{name:'시장 전환 지수 (Kairos 1)'})).toBeVisible();
   await expect(detail.locator('.radar-direction-card [role=alert]')).toHaveCount(2);
-  await expect(page).toHaveTitle(/H25/);
+  await expect(page).toHaveTitle(/Kairos 1/);
   packet=partialPrimaryFixture(); encrypted=encryptRadar(packet);
   for(const next of ['FAILED','STALE']){
     state=next;
@@ -322,17 +322,17 @@ test('regular daily H25 uses its own score and never labels an unreadable feed a
   const lock=()=>page.locator('button[aria-label="스크리너 잠금"]:visible').first().click();
   await unlock(regularPrimaryFixture());
   const summary=page.locator('.overview-radar');
-  await expect(summary.locator('h2')).toHaveText('시장 전환 지수 (H25)');
+  await expect(summary.locator('h2')).toHaveText('시장 전환 지수 (Kairos 1)');
   await expect(summary.locator('.overview-radar-score strong')).toHaveText('50');
   await summary.getByText('시장 전환 지수 보기',{exact:true}).click();
   const detail=page.locator('.radar-view');
-  await expect(detail.locator('#radar-composite-title')).toHaveText('시장 전환 지수 (H25)');
+  await expect(detail.locator('#radar-composite-title')).toHaveText('시장 전환 지수 (Kairos 1)');
   for(const [bottom,top,headline] of [[true,false,'저점 경보 발생'],[false,true,'고점 경보 발생'],[true,true,'저점·고점 경보 동시 발생']]){
     await lock();
     await unlock(regularPrimaryFixture(bottom,top));
     await expect(detail.locator('.radar-headline')).toHaveText(headline);
     await expect(detail.locator('.radar-direction-card [role=alert]')).toHaveCount(Number(bottom)+Number(top));
-    await expect(page).toHaveTitle(/H25/);
+    await expect(page).toHaveTitle(/Kairos 1/);
   }
   for(const [state,side,title] of [['FAILED','bottom','저점 경보 발생'],['STALE','top','고점 경보 발생']]){
     await lock();

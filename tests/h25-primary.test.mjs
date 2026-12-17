@@ -69,7 +69,8 @@ test('ordinary Radar route binds the original H25 display to the regular schedul
     next_scheduled_at_utc:day+'T12:40:00Z',engine_result_id:'c'.repeat(64),feed_cipher_sha256:hash(feed),failure_code:null};
   t.mock.method(globalThis,'fetch',async path=>new Response(path==='/status'?JSON.stringify(status):feed));
   const loaded=await loadOptionalRadarDelivery('/status','/feed',pass);
-  assert.equal(modelLabel(loaded),'H25');
+  assert.equal(modelLabel(loaded),'Kairos 1');
+  assert.equal(loaded.model_version,'H25_study_v7');
   assert.equal(radarPresentation(loaded,status,Date.parse(end)).eventKind,'top');
   assert.equal(loaded.gauge.score,p.gauge.score);
   status.schedule='XNYS_CLOSE_PLUS_57';

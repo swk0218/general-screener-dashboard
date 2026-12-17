@@ -37,7 +37,8 @@ const sha = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
 export const isH25 = packet => packet?.schema_version === H25_SCHEMA && packet?.model_version === H25_MODEL;
 export function modelLabel(packet) {
   if (!packet) return '모델 미확인';
-  return isH25(packet) ? 'H25' : 'Beta';
+  // Public branding is independent of the validated model identifier.
+  return isH25(packet) ? 'Kairos 1' : 'Beta';
 }
 
 // Legacy partial comparisons carry both directional cuts even when no median is displayed.
