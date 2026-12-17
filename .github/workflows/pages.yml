@@ -53,7 +53,7 @@ jobs:
           python-version: '3.12'
 
       - name: Test Pages artifact identity and bounded readiness
-        run: python -m unittest discover -s tests -p test_pages_artifact.py
+        run: python -m unittest discover -s tests -p 'test_pages_*.py'
 
       - name: Stamp actual build completion (source and model times remain unchanged)
         run: python -c "import json,datetime,pathlib; p=pathlib.Path('dist/client/data/radar-observation.json'); d=json.loads(p.read_text()); d['built_at_utc']=datetime.datetime.now(datetime.timezone.utc).isoformat(); p.write_text(json.dumps(d,indent=2))"
@@ -181,6 +181,7 @@ jobs:
     environment:
       name: github-pages
     permissions:
+      contents: read
       pages: write
       id-token: write
     steps:
@@ -242,5 +243,17 @@ jobs:
         uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128
         with:
           artifact_name: github-pages-verified-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Check out the publication verifier
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: publication-checks
+          sparse-checkout: scripts/verify-pages-publication.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Verify live Pages bytes against this deployment
+        timeout-minutes: 2
+        run: python publication-checks/scripts/verify-pages-publication.py publication-site --release "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 
 
