@@ -24,6 +24,7 @@ to prevent aliases from reintroducing excluded data into the deployment artifact
 - Bind engine status to its exact encrypted feed. Missing or unverified results remain unavailable.
 - Keep source, decision, build, and first-publication clocks separate. A rebuild cannot improve source freshness or reset an existing verified first-publication time.
 - Preserve Pages artifact identity checks and fail-closed deployment behavior.
+- Compare the live overview entry point, Screener payload, Radar status and any published news or Radar feeds with the exact final Pages artifact. Report a mismatch as a publication failure.
 - Use synthetic data for code and browser tests; leave committed production inputs unchanged.
 - Run `npm run check`, Pages artifact guard tests, and browser regression CI before release.
 - Verify that the web artifact has no `data/radar-journal/` and that retained public assets are unchanged before the build-clock stamp.
