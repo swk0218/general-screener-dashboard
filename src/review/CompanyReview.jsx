@@ -1,3 +1,4 @@
+import {strategyDisplayName} from '../data/strategy-presentation.js';
 import {useEffect,useRef,useState} from 'react';
 import {ChevronDown,ChevronRight,ArrowUpRight,Search,X} from 'lucide-react';
 import {safeSourceUrl} from '../features/qualitative/briefing-model.js';
@@ -23,8 +24,8 @@ export function CompanyReview({bundle,strategy}) {
   const rows=all.filter(x=>(x.symbol+' '+x.company_name).toUpperCase().includes(q)&&(filter==='all'||!accepted(x)));
   const item=all.find(x=>x.symbol===selected),pending=all.filter(x=>!accepted(x)).length;
   function search(value){setQuery(value);setLimit(12);}
-  return <section className={'review-card review-company'+(item?' has-detail':'')} aria-label={strategy.toUpperCase()+' 실제 회사 후보 검토'}>
-    <header className="review-section-heading"><div><span className="review-ai-label">AI 회사 검토</span><h2>{strategy.toUpperCase()} 회사별 판단 <small>{all.length}개</small></h2></div><span className="review-tag">{all.length-pending} 확인{pending?' · '+pending+' 보류':''}</span></header>
+  return <section className={'review-card review-company'+(item?' has-detail':'')} aria-label={strategyDisplayName(strategy)+' 실제 회사 후보 검토'}>
+    <header className="review-section-heading"><div><span className="review-ai-label">AI 회사 검토</span><h2>{strategyDisplayName(strategy)} 회사별 판단 <small>{all.length}개</small></h2></div><span className="review-tag">{all.length-pending} 확인{pending?' · '+pending+' 보류':''}</span></header>
     <div className="review-company-workspace"><div className="review-company-list-pane">
       <div className="review-company-tools"><label className="review-search"><span className="sr-only">회사 검토 찾기</span><Search size={16} aria-hidden="true"/><input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="종목 코드 또는 회사명"/></label>
       <div className="review-filters" aria-label="판정 상태 필터">{[['all','전체',all.length],['pending','보류',pending]].map(([key,title,count])=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>{setFilter(key);setLimit(12);}}>{title}<span>{count}</span></button>)}</div></div>
@@ -34,7 +35,7 @@ export function CompanyReview({bundle,strategy}) {
       <p className="review-note review-source-date">자료 기준 <ReviewClock value={review.data_as_of}/> · 저장된 후보 범위</p>
     </div>
     {item?<section className="review-detail" ref={detailRef} tabIndex={-1} aria-label={item.symbol+' 회사 검토 상세'}>
-      <header className="review-detail-header"><div><span className="review-eyebrow">{strategy.toUpperCase()} · 회사 판단</span><h3>{item.symbol}<small>{item.company_name}</small></h3></div><button type="button" className="review-close" aria-label="검토 닫기" onClick={closeDetail}><X size={18} aria-hidden="true"/><span>닫기</span></button></header>
+      <header className="review-detail-header"><div><span className="review-eyebrow">{strategyDisplayName(strategy)} · 회사 판단</span><h3>{item.symbol}<small>{item.company_name}</small></h3></div><button type="button" className="review-close" aria-label="검토 닫기" onClick={closeDetail}><X size={18} aria-hidden="true"/><span>닫기</span></button></header>
       <div className="review-detail-content"><div className="review-decision-state"><span className={accepted(item)?'review-status':'review-status is-pending'}>{accepted(item)?'근거 규칙 확인':'판정 보류'}</span><span className="review-note">운영 미반영</span></div>
       {item.events.length>0&&item.events.every(e=>e.scoring_basis===undefined)&&<p className="review-note">이전 하네스 저장 결과 · 새 사건 분류 미검증</p>}
       {item.explanation_language_needs_review&&<p className="review-hold">설명 문구의 한국어 검토가 남아 있습니다.</p>}

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { strategyDisplayName, screenerDisplayCopy } from "../src/data/strategy-presentation.js";
 
 import {
   candidateReason,
@@ -109,7 +110,14 @@ test("round-trips screener and full detail hash routes", () => {
   });
 
   const detail = { view: "detail", strategy: "MLG", runId: "run-1", symbol: "BRK.B" };
+  assert.equal(serializeHashRoute(detail), "#/detail/APEX/run-1/BRK.B");
   assert.deepEqual(parseHashRoute(serializeHashRoute(detail)), detail);
+  assert.deepEqual(parseHashRoute("#/detail/MLG/run-1/BRK.B"), detail);
+  assert.equal(serializeHashRoute({view: "performance", strategy: "MLG"}), "#/performance/APEX");
+  assert.equal(parseHashRoute("#/performance/APEX").strategy, "MLG");
+  assert.equal(parseHashRoute("#/performance/MLG").strategy, "MLG");
+  assert.equal(serializeHashRoute({view: "selection", strategy: "MLG"}), "#/selection/APEX");
+  assert.equal(parseHashRoute("#/selection/APEX").strategy, "MLG");
 });
 
 test("round-trips every methodology section and defaults invalid sections closed", () => {
@@ -123,6 +131,9 @@ test("round-trips every methodology section and defaults invalid sections closed
     });
   }
   assert.equal(parseHashRoute("#/methodology/unknown").section, "mlg");
+  assert.equal(parseHashRoute("#/methodology/apex").section, "mlg");
+  assert.equal(parseHashRoute("#/methodology/mlg").section, "mlg");
+  assert.equal(serializeHashRoute({view: "methodology", section: "mlg"}), "#/methodology/apex");
 });
 
 test("fails unknown evidence states closed and preserves READY/PARTIAL", () => {
@@ -539,6 +550,9 @@ test("searches securities globally and returns only the newest strategy appearan
     `${item.strategy}:${item.runId}:${item.symbol}`
   )), ["MLG:run-5:AAA", "TENX:tenx-1:AAA"]);
   assert.deepEqual(searchSecurities(index, "MLG AAA").map((item) => item.runId), ["run-5"]);
+  assert.deepEqual(searchSecurities(index, "APEX AAA"), searchSecurities(index, "MLG AAA"));
+  assert.deepEqual(searchHistoryRuns(index, {query: "APEX"}), searchHistoryRuns(index, {strategy: "MLG"}));
+  assert.deepEqual(searchHistoryRuns(index, {strategy: "APEX"}), searchHistoryRuns(index, {strategy: "MLG"}));
   assert.deepEqual(searchSecurities(index, "beta systems").map((item) => item.runId), ["run-4"]);
   assert.deepEqual(searchSecurities(index, ""), []);
   assert.deepEqual(searchSecurities(index, "AAA", 1).map((item) => item.strategy), ["MLG"]);
@@ -595,4 +609,18 @@ test("benchmark caps reconciled completed runs at 24 independently per strategy 
       assert.deepEqual({ performance, backcast }, before);
     }
   }
+});
+
+test("APEX is a presentation alias, never a producer identity", () => {
+  assert.equal(strategyDisplayName("MLG"), "APEX");
+  assert.equal(strategyDisplayName("mlg"), "APEX");
+  assert.equal(strategyDisplayName("TENX"), "TENX");
+  assert.equal(screenerDisplayCopy("MLG와 TENX · MLG의 평가"), "APEX와 TENX · APEX의 평가");
+  assert.equal(screenerDisplayCopy("TESTMLG"), "TESTMLG");
+  const payload = indexedHistoryFixture();
+  const before = JSON.stringify(payload);
+  const index = createDashboardIndex(payload);
+  assert.equal(index.runsByStrategy.has("APEX"), false);
+  assert.equal(index.runsByStrategy.has("MLG"), true);
+  assert.equal(JSON.stringify(payload), before);
 });

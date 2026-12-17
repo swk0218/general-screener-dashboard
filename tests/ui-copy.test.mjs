@@ -14,6 +14,7 @@ test("ships install icons with valid sizes and subdirectory-safe paths", async (
   const manifest = JSON.parse(await readFile(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"));
   assert.equal(manifest.name, "General Screener");
   assert.equal(manifest.short_name, "General Screener");
+  assert.equal(manifest.description, "APEX와 TENX 종목 스크리닝");
   const productBackground = /--gs-bg:\s*(#[a-f0-9]+)/i.exec(stylesSource)[1];
   assert.equal(manifest.background_color, productBackground);
   assert.equal(manifest.theme_color, productBackground);
@@ -137,7 +138,7 @@ test("uses concise Korean history, transition, and TENX method copy", () => {
   assert.doesNotMatch(appSource, /상위 관찰 후보|점수를 읽는 법|이 순위가 말하지 않는 것|서로 독립된 배점이 아닙니다/);
   assert.match(appSource, /점수 계산 방식 변경/);
   assert.doesNotMatch(appSource, /Core v3\.1|path gap|약 45개|\$0\.25B–40B/);
-  assert.match(appSource, /MLG와 TENX가 확인한 선정 결과/);
+  assert.match(appSource, /APEX와 TENX가 확인한 선정 결과/);
   assert.match(appSource, /같은 점수와 순위로 표시합니다/);
   assert.match(appSource, /이전 엔진의 선정 기록은 당시 기준으로 보관합니다/);
   assert.doesNotMatch(

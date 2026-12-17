@@ -21,9 +21,9 @@ test('private import explores stored sample and independent numeric run then cle
   expect(contrast).toBeGreaterThanOrEqual(4.5);
  }
 
- await page.getByRole('button',{name:'MLG',exact:true}).click();
+ await page.getByRole('button',{name:'APEX',exact:true}).click();
  await page.getByText('이전 표본·과거 위험 기록',{exact:true}).click();
- const legacy=page.getByRole('region',{name:'MLG 과거 위험 관찰'});
+ const legacy=page.getByRole('region',{name:'APEX 과거 위험 관찰'});
  await expect(legacy).toContainText('과거 위험 관찰 1개 회사');
  await expect(legacy).toContainText('신규 GPT 평가가 허용된 회사는 0개');
  await expect(legacy.getByRole('row').nth(1)).toContainText('2026-11-02');

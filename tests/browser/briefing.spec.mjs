@@ -228,7 +228,7 @@ test('a cross-screen briefing states the candidate and investment reason once', 
   const card = await openDailyBriefing(page, data);
   await expect(card.locator('.daily-briefing-reason')).toHaveText([
     '장기금리가 성장주에 부담을 줍니다.',
-    'MLG와 TENX 후보 중에서는 TEST부터 볼 만합니다. 예상 이익 대비 낮은 주가와 높은 영업이익률이 강점입니다.',
+    'APEX와 TENX 후보 중에서는 TEST부터 볼 만합니다. 예상 이익 대비 낮은 주가와 높은 영업이익률이 강점입니다.',
   ]);
 });
 

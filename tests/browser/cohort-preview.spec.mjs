@@ -108,7 +108,7 @@ test('a billing-blocked execution stays not run while the real screener shows hi
   await page.getByRole('button',{name:'OVERVIEW',exact:true}).filter({visible:true}).first().click();
   await page.getByRole('button',{name:'SCREENER',exact:true}).filter({visible:true}).first().click();
   await expect(page).toHaveURL(/#\/selection\/TENX$/);
-  await page.getByRole('radio',{name:'MLG 중대형 성장주'}).click();
+  await page.getByRole('radio',{name:'APEX 중대형 성장주'}).click();
   await expect(page.getByRole('heading',{name:'아직 선정 기록이 없습니다',exact:true})).toBeVisible();
   await page.getByRole('radio',{name:'TENX 텐베거 유망주'}).click();
   await expect(page).toHaveURL(/#\/selection\/TENX$/);

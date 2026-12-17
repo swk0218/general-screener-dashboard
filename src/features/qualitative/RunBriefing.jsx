@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { kstDateKey, SectionAction, SectionDisclosure, SectionFooter, UpdateBadge } from '../../components/SectionElements.jsx';
+import { strategyDisplayName, screenerDisplayCopy } from '../../data/strategy-presentation.js';
 import { AIBadge } from './AIBadge.jsx';
 import './briefing.css';
 
 const DAY = 86_400_000;
 const NAMES = {
-  MLG: 'MLG', TENX: 'TENX', RADAR: '시장 흐름', NEWS: '시장 뉴스',
+  MLG: 'APEX', TENX: 'TENX', RADAR: '시장 흐름', NEWS: '시장 뉴스',
   PUBLISHED: '과거 성과', SEASONALITY: 'SPY 계절성',
 };
 const SCREENER_SCOPE = /^(?:MLG\s*(?:와|·|및|\/)\s*TENX|TENX\s*(?:와|·|및|\/)\s*MLG)\s*(?:(?:후보|종목)(?:군|들)?\s*)?(?:중|가운데)(?:에서는|에서|서는)?\s+/u;
@@ -62,9 +63,9 @@ function BriefingCard({ headline, paragraphs = [], date, actions, children, rece
       {basis && <UpdateBadge date={basis} meaning="브리핑 작성일" />}
     </header>
     <div className="daily-briefing-body">
-      <h3 className="daily-briefing-conclusion">{headline.replace(/[.!]$/, '')}</h3>
+      <h3 className="daily-briefing-conclusion">{screenerDisplayCopy(headline.replace(/[.!]$/, ''))}</h3>
       {paragraphs.filter(text => text !== headline).map((text, index) =>
-        <p className="daily-briefing-reason" key={index}>{text}</p>)}
+        <p className="daily-briefing-reason" key={index}>{screenerDisplayCopy(text)}</p>)}
     </div>
     {(actions || children) && <SectionFooter actions={
       <div className="daily-briefing-controls">
@@ -81,7 +82,7 @@ function ReportEvidence({ report, cited }) {
   const { headline, rationale, watch_trigger: next, reversal_trigger: change } = report.action;
   return <>
     {change !== headline && change !== next && change !== rationale && <dl className="daily-briefing-conditions">
-      <div><dt>판단이 달라지는 경우</dt><dd>{change}</dd></div>
+      <div><dt>판단이 달라지는 경우</dt><dd>{screenerDisplayCopy(change)}</dd></div>
     </dl>}
     <div className="daily-briefing-sources">
       {report.run_identities.map(source => {
@@ -89,7 +90,7 @@ function ReportEvidence({ report, cited }) {
         if (!facts.length) return null;
         return <section key={source.strategy} aria-label={NAMES[source.strategy] + ' 근거'}>
           <h4>{NAMES[source.strategy]}</h4>
-          <ul>{facts.map(fact => <li key={fact.id}>{fact.text}
+          <ul>{facts.map(fact => <li key={fact.id}>{screenerDisplayCopy(fact.text)}
             {fact.url && <> · <a href={fact.url} target="_blank" rel="noopener noreferrer">원문 보기</a></>}
           </li>)}</ul>
           <p className="daily-briefing-meta">자료 기준 시각 <Clock value={source.as_of} />
@@ -146,7 +147,7 @@ export function RunBriefing({ report, onOpenDetail, onRadar }) {
   const actions = companies.length
     ? companies.map(source => <SectionAction key={source.strategy}
       onClick={() => onOpenDetail(source.strategy, source.run_id, action.symbol)}>
-      {companies.length > 1 ? source.strategy + ' ' : ''}{action.symbol} 종목 보기
+      {companies.length > 1 ? strategyDisplayName(source.strategy) + ' ' : ''}{action.symbol} 종목 보기
     </SectionAction>)
     : marketSources && <SectionAction onClick={onRadar}>뉴스와 시장 흐름 보기</SectionAction>;
   return <BriefingCard headline={action.headline} paragraphs={briefingParagraphs(action)}

@@ -1,3 +1,4 @@
+import {strategyDisplayName} from '../data/strategy-presentation.js';
 import {useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Theme} from '@astryxdesign/core/theme';
@@ -38,7 +39,7 @@ function QualitativePreview() {
         {error&&<p className="review-error" role="alert">{error}</p>}
       </section>
       {value?<section className="review-card qualitative-preview-result" aria-label={value.recommendation.symbol+' 실제 정성 검토'}>
-        <header className="review-section-heading"><div><span className="review-ai-label">{value.recommendation.strategy} · 제한된 후보 검토</span><h2>{value.recommendation.symbol} 사건·사업 판단</h2></div><span className="review-tag">검증 실행 결과</span></header>
+        <header className="review-section-heading"><div><span className="review-ai-label">{strategyDisplayName(value.recommendation.strategy)} · 제한된 후보 검토</span><h2>{value.recommendation.symbol} 사건·사업 판단</h2></div><span className="review-tag">검증 실행 결과</span></header>
         <p className="review-hold">원점수는 과거 수치 실행의 기록입니다. 이번에 확인한 뉴스 후보의 판정을 함께 표시하며, 현재 투자 추천이나 전체 종목의 순위를 뜻하지 않습니다.</p>
         <StockBriefing recommendation={value.recommendation}/>
         <details className="review-source"><summary>검증 실행 기록</summary><p>검증 자료 생성 <ReviewClock value={value.createdAt}/></p><p>API 요청 {value.receipt.providerCalls}회 · 검증 실행 {value.receipt.runId}</p><p className="review-note">기준 커밋 <code>{value.receipt.sourceSha}</code></p></details>
