@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { kstDateKey, SectionDisclosure, SectionFooter, UpdateBadge } from '../../components/SectionElements.jsx';
 import { stockBriefing, radarBriefing } from './briefing-model.js';
+import { screenerDisplayCopy } from '../../data/strategy-presentation.js';
 import { AIBadge } from './AIBadge.jsx';
 import {NewsImpactBadge} from './NewsImpact.jsx';
 import {NewsCoverage,NewsEvidenceSummary,NewsSourceEvidence,newsEmptyCopy} from './NewsEvidence.jsx';
@@ -19,7 +20,7 @@ function Evidence({item, children}) {
     <ul>{item.sources.map((source,index)=><li key={`${source.url}-${index}`}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a>{Object.hasOwn(source,'sourceVerification')&&<NewsSourceEvidence source={source}/>} {source.quote?<p>{source.quote}</p>:null}</li>)}</ul></SectionDisclosure>;
 }
 function StockEvent({item}) {
-  return <article className="briefing-stock-event"><div className="briefing-event-heading"><span className={'event-badge is-'+item.assessment.tone}>{item.assessment.label}</span>{item.assessment.note&&<small>{item.assessment.note}</small>}</div><p>{item.summary}</p><Evidence item={item}/></article>;
+  return <article className="briefing-stock-event"><div className="briefing-event-heading"><span className={'event-badge is-'+item.assessment.tone}>{item.assessment.label}</span>{item.assessment.note&&<small>{item.assessment.note}</small>}</div><p>{screenerDisplayCopy(item.summary)}</p><Evidence item={item}/></article>;
 }
 const sentences = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko', { granularity: 'sentence' }) : null;
 
@@ -36,11 +37,11 @@ function StockEvidence({ value, summary, noCandidates }) {
     value.scopeCopy, value.collectionCopy, value.coverageCopy, value.claimCopy, value.legacyCopy,
   ])].filter(copy => copy && copy !== summary);
   return <SectionDisclosure className="briefing-evidence" title="점수와 출처">
-    {notes.map(copy => <p className="briefing-note" key={copy}>{copy}</p>)}
+    {notes.map(copy => <p className="briefing-note" key={copy}>{screenerDisplayCopy(copy)}</p>)}
     {value.scores.length > 0 && <dl className="briefing-scores">
       {value.scores.map(([label, score]) => <div key={label}><dt>{label}</dt><dd>{number(score)}</dd></div>)}
     </dl>}
-    {value.rankingCopy && <p className="briefing-note">{value.rankingCopy}</p>}
+    {value.rankingCopy && <p className="briefing-note">{screenerDisplayCopy(value.rankingCopy)}</p>}
     {(value.dataAsOf || value.analyzedAt) && <div className="briefing-clocks">
       {value.dataAsOf && <Clock label="자료 기준" value={value.dataAsOf} />}
       {value.analyzedAt && <Clock label="분석" value={value.analyzedAt} />}
@@ -52,7 +53,7 @@ function StockEvidence({ value, summary, noCandidates }) {
     {excluded.length > 0 && <SectionDisclosure className="briefing-evidence briefing-excluded" title={`점수에 반영하지 않은 소식 ${excluded.length}건`}>
       {excluded.map(item => <StockEvent key={item.id} item={item} />)}
     </SectionDisclosure>}
-    {value.aiEvidence && <div><p>{value.aiEvidence.summary}</p><Evidence item={value.aiEvidence} /></div>}
+    {value.aiEvidence && <div><p>{screenerDisplayCopy(value.aiEvidence.summary)}</p><Evidence item={value.aiEvidence} /></div>}
   </SectionDisclosure>;
 }
 
@@ -68,9 +69,9 @@ export function StockBriefing({ recommendation, value = stockBriefing(recommenda
   return <section className="qualitative-briefing stock-briefing" data-status={value.status} aria-label={`${recommendation.symbol} 사업 소식과 점수 반영`}>
     <header>
       <div className="ai-section-heading"><h3>사업 소식과 점수 반영</h3>{aiAvailable && <AIBadge available title="AI가 사업 소식을 검토했습니다" />}</div>
-      {status && <small>{status}</small>}
+      {status && <small>{screenerDisplayCopy(status)}</small>}
     </header>
-    <p className="analysis-lead">{summary}</p>
+    <p className="analysis-lead">{screenerDisplayCopy(summary)}</p>
     {hasDetails && <StockEvidence value={value} summary={summary} noCandidates={noCandidates} />}
   </section>;
 }
@@ -172,7 +173,7 @@ export function OverviewBriefing({ runs, onOpenDetail }) {
     <div className="mini-strategy-grid">
       {entries.map(({ pick, summary }) => <article key={pick.strategy}>
         <h3>{pick.symbol}</h3>
-        <p>{lead(summary)}</p>
+        <p>{screenerDisplayCopy(lead(summary))}</p>
         <SectionFooter onClick={() => onOpenDetail(pick.strategy, pick.run_id, pick.symbol)}>
           {pick.symbol} 종목 보기
         </SectionFooter>

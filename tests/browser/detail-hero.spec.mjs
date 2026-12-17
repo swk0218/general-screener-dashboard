@@ -69,6 +69,43 @@ for (const { strategy, run_id, symbol } of cases) {
     }
     await page.screenshot({ path: info.outputPath(`detail-hero-${strategy}-TEST_ONLY.png`) });
     await back.click();
-    await expect(page).toHaveURL(new RegExp(`#/selection/${strategy}/${run_id}$`));
+    const name = strategy === "MLG" ? "APEX" : strategy;
+    await expect(page).toHaveURL(new RegExp(`#/selection/${name}/${run_id}$`));
   });
 }
+
+test('APEX branding is consistent across the product and legacy links still work', async ({ page }) => {
+  await page.route('**/data/payload.enc.json*', route => route.fulfill({ json: payload }));
+  for (const file of ['radar-observation.json', 'market-radar.enc.json', 'radar-seasonality.enc.json', 'radar-news.enc.json']) {
+    await page.route(`**/data/${file}*`, route => route.fulfill({ status: 404 }));
+  }
+  await page.goto('/#/overview');
+  await page.locator('input[type=password]').fill(password);
+  await page.locator('button[type=submit]').click();
+  await expect(page.locator('.visit-strategy-heading strong')).toHaveText(['APEX','TENX']);
+  await expect(page.getByRole('region', {name:'APEX 상위 종목'})).toBeVisible();
+  await expect(page.getByRole('region', {name:'APEX 20거래일 수익률'})).toBeVisible();
+  const searchOpen = page.getByRole('button', {name:'전체 선정 기록 검색 열기'});
+  if (await searchOpen.isVisible()) await searchOpen.click();
+  await page.getByPlaceholder('전체 기록에서 티커 또는 회사명').fill('APEX TESTMLG');
+  await expect(page.locator('.global-search-context')).toContainText('APEX ·');
+  await page.locator('.global-search-results button').first().click();
+  await expect(page).toHaveURL(/#\/detail\/APEX\/layout-mlg\/TESTMLG$/);
+  await expect(page.locator('.full-detail-header')).toContainText('APEX · 중대형 성장주');
+  await page.getByRole('button', {name:'선정 목록으로 돌아가기',exact:true}).click();
+  await expect(page.locator('.run-title-row h1')).toHaveText('APEX');
+  await expect(page).toHaveTitle(/APEX 스크리너/);
+  await page.evaluate(() => location.hash = '#/selection/TENX');
+  await expect(page.locator('.run-title-row h1')).toHaveText('TENX');
+  await page.evaluate(() => location.hash = '#/performance/MLG');
+  await expect(page).toHaveURL(/#\/performance\/APEX$/);
+  await expect(page.locator('#performance-title')).toHaveText('APEX vs 나스닥100');
+  await expect(page).toHaveTitle(/APEX 성과/);
+  await page.evaluate(() => location.hash = '#/history');
+  await expect(page.locator('.history-engine').filter({hasText:'APEX'})).toHaveCount(1);
+  await expect(page.locator('.history-engine').filter({hasText:'TENX'})).toHaveCount(1);
+  await page.evaluate(() => location.hash = '#/methodology/mlg');
+  await expect(page).toHaveURL(/#\/methodology\/apex$/);
+  await expect(page.locator('.method-hero-card p')).toHaveText('APEX');
+  await expect(page.getByRole('region',{name:'APEX 종목을 고르는 방법'})).toBeVisible();
+});

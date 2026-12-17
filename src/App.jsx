@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { decryptEnvelope, EnvelopeDecryptionError, parseEnvelope } from "./crypto/envelope.js";
 import { AppErrorBoundary } from "./components/AppErrorBoundary.jsx";
+import { strategyDisplayName, screenerDisplayCopy } from "./data/strategy-presentation.js";
 import { assertDashboardPayload } from "./data/contract.js";
 import { quarantineDashboardPayload } from "./data/payload-quarantine.js";
 import { ReturnComparisonChart } from "./features/performance/ReturnComparisonChart.jsx";
@@ -64,7 +65,7 @@ import {
 } from "./data/dashboard-model.js";
 
 const STRATEGIES = Object.freeze({
-  MLG: { label: "중대형 성장주", pickLabel: "10 PICKS", version: "MLG v1" },
+  MLG: { label: "중대형 성장주", pickLabel: "10 PICKS", version: "APEX v1" },
   TENX: { label: "텐베거 유망주", pickLabel: "5 PICKS", version: "TENX" },
 });
 
@@ -232,8 +233,8 @@ function BenchmarkComparisonCopy({ benchmarkLabel, excessReturn }) {
 
 function routeDocumentTitle(route, model) {
   if (route?.view === "detail" && route.symbol) return `${route.symbol} 상세 | GENERAL SCREENER`;
-  if (route?.view === "selection") return `${route.strategy || "MLG"} 스크리너 | GENERAL SCREENER`;
-  if (route?.view === "performance") return `${route.strategy || "MLG"} 성과 | GENERAL SCREENER`;
+  if (route?.view === "selection") return `${strategyDisplayName(route.strategy || "MLG")} 스크리너 | GENERAL SCREENER`;
+  if (route?.view === "performance") return `${strategyDisplayName(route.strategy || "MLG")} 성과 | GENERAL SCREENER`;
   const labels = {
     radar: `시장 신호 (${model})`,
     overview: "개요",
@@ -293,7 +294,16 @@ function useHashRoute() {
     if (!window.location.hash) {
       window.history.replaceState(null, "", serializeHashRoute(route));
     }
-    const handleHashChange = () => setRoute(parseHashRoute(window.location.hash));
+    const handleHashChange = () => {
+      const hash = window.location.hash;
+      const next = parseHashRoute(hash);
+      // Old bookmarks continue to resolve to the same engine, using its public route alias.
+      if (/^#\/?(?:(?:selection|screener|detail|performance)\/MLG|methodology\/mlg)(?:\/|$)/i.test(hash)) {
+        window.history.replaceState(null, "", serializeHashRoute(next));
+      }
+      setRoute(next);
+    };
+    handleHashChange();
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
@@ -387,7 +397,7 @@ function StrategyModeControl({ strategy, onChange, label = "스크리닝 전략"
   return (
     <SegmentedControl value={strategy} onChange={onChange} label={label} size="md" layout="fill">
       {includeAll&&<SegmentedControlItem value="ALL" label="전체" />}
-      <SegmentedControlItem value="MLG" label={includeAll?"MLG":"MLG 중대형 성장주"} />
+      <SegmentedControlItem value="MLG" label={includeAll?"APEX":"APEX 중대형 성장주"} />
       <SegmentedControlItem value="TENX" label={includeAll?"TENX":"TENX 텐베거 유망주"} />
     </SegmentedControl>
   );
@@ -434,7 +444,7 @@ function BrandHeader({
       <div className="brand-wordmark">GENERAL SCREENER</div>
       <div className="topbar-context">
         <span>{VIEW_LABELS[activeView] || "GENERAL"}</span>
-        {["selection", "detail", "performance"].includes(activeView) ? <strong>{strategy}</strong> : null}
+        {["selection", "detail", "performance"].includes(activeView) ? <strong>{strategyDisplayName(strategy)}</strong> : null}
       </div>
       <div
         className={`top-search ${mobileSearchOpen ? "is-open" : ""}`}
@@ -479,7 +489,7 @@ function BrandHeader({
               >
                 <span className="global-search-symbol">{result.symbol}</span>
                 <span className="global-search-company">{result.companyName || "회사명 기록 없음"}</span>
-                <span className="global-search-context">{result.strategy} · {result.reportDate} · {formatNumber(result.score)}점</span>
+                <span className="global-search-context">{strategyDisplayName(result.strategy)} · {result.reportDate} · {formatNumber(result.score)}점</span>
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
             )) : <p>일치하는 종목이 없습니다. 검색어를 바꿔 보세요.</p>}
@@ -649,8 +659,8 @@ function FactTape({ items, className = "" }) {
     <dl className={`fact-tape ${className}`}>
       {visible.map((item) => (
         <div key={`${item.label}:${item.value}`}>
-          <dt>{item.label}</dt>
-          <dd className={item.tone ? `is-${item.tone}` : ""} title={String(item.value)}>{item.value}</dd>
+          <dt>{screenerDisplayCopy(item.label)}</dt>
+          <dd className={item.tone ? `is-${item.tone}` : ""} title={String(screenerDisplayCopy(item.value))}>{screenerDisplayCopy(item.value)}</dd>
         </div>
       ))}
     </dl>
@@ -664,8 +674,8 @@ function EvidenceList({ items, limit = null }) {
     <ul className="evidence-list">
       {visible.map((item, index) => (
         <li key={`${item.label}:${item.value}:${index}`}>
-          <strong>{item.label}</strong>
-          <span>{item.value}</span>
+          <strong>{screenerDisplayCopy(item.label)}</strong>
+          <span>{screenerDisplayCopy(item.value)}</span>
         </li>
       ))}
     </ul>
@@ -679,8 +689,8 @@ function RiskList({ risks, limit = null }) {
     <ul className="risk-list">
       {visible.map((item, index) => (
         <li key={`${item.label}:${item.value}:${index}`}>
-          <strong>{humanizeRiskLabel(item.label)}</strong>
-          <span>{humanizeRiskValue(item.value)}</span>
+          <strong>{screenerDisplayCopy(humanizeRiskLabel(item.label))}</strong>
+          <span>{screenerDisplayCopy(humanizeRiskValue(item.value))}</span>
         </li>
       ))}
     </ul>
@@ -785,14 +795,14 @@ function DetailPanel({ recommendation, strategy, run, timeline, opinion, isHisto
             <section className="dossier-block">
               <h2>선정 이유</h2>
               <EvidenceList items={primaryEvidence} />
-              {detail.catalyst ? <p className="detail-catalyst">{nativeTenx ? "두 전망연도의 성장률은 같은 기준연도 대비 애널리스트 예상치입니다." : detail.catalyst}</p> : null}
+              {detail.catalyst ? <p className="detail-catalyst">{nativeTenx ? "두 전망연도의 성장률은 같은 기준연도 대비 애널리스트 예상치입니다." : screenerDisplayCopy(detail.catalyst)}</p> : null}
             </section>
 
             <section className="dossier-block">
               <h2>유의할 점</h2>
               {detail.risks.length ? <RiskList risks={detail.risks} /> : !dataCautions.length ? <p>이 회차에는 따로 기록된 유의점이 없습니다.</p> : null}
               <EvidenceList items={dataCautions} />
-              {!nativeTenx && detail.hasRichDetail && detail.summary ? <p className="selection-caution-note">{detail.summary.replace(/^최종 기준 통과;\s*단,\s*/, "유의 항목: ").replace(/경기민감도$/, "경기 변동에 따른 실적 변화")}</p> : null}
+              {!nativeTenx && detail.hasRichDetail && detail.summary ? <p className="selection-caution-note">{screenerDisplayCopy(detail.summary.replace(/^최종 기준 통과;\s*단,\s*/, "유의 항목: ").replace(/경기민감도$/, "경기 변동에 따른 실적 변화"))}</p> : null}
               <FactTape items={timingFacts} />
             </section>
           </div>
@@ -896,7 +906,7 @@ export function PerformancePanel({ strategy, performance, backcast, evidenceStat
     <section className="performance-panel performance-panel-v2" aria-labelledby="performance-title">
       <header className="performance-panel-header">
         <div>
-          <h2 id="performance-title">{strategy} vs {benchmarkLabel}</h2>
+          <h2 id="performance-title">{strategyDisplayName(strategy)} vs {benchmarkLabel}</h2>
         </div>
         {!aggregate ? <Badge variant={sourceVariant} label={sourceLabel} /> : null}
       <div className="performance-controls">
@@ -911,9 +921,9 @@ export function PerformancePanel({ strategy, performance, backcast, evidenceStat
       <div id={`performance-panel-${strategy}`} role="region" aria-live="polite">
         {aggregate ? (
           <>
-            <section className="performance-result" aria-label={`${strategy} ${range.replace("D", "거래일")} 수익률 비교`}>
+            <section className="performance-result" aria-label={`${strategyDisplayName(strategy)} ${range.replace("D", "거래일")} 수익률 비교`}>
               <div className="performance-result-copy">
-                <p><strong>{strategy} <span className={returnTone(strategyReturn)}>{formatPercent(strategyReturn)}</span></strong><span>vs</span><strong>{benchmarkLabel} <span className={returnTone(benchmarkReturn)}>{formatPercent(benchmarkReturn)}</span></strong></p>
+                <p><strong>{strategyDisplayName(strategy)} <span className={returnTone(strategyReturn)}>{formatPercent(strategyReturn)}</span></strong><span>vs</span><strong>{benchmarkLabel} <span className={returnTone(benchmarkReturn)}>{formatPercent(benchmarkReturn)}</span></strong></p>
                 <h3 className={returnTone(excessReturn)}><BenchmarkComparisonCopy benchmarkLabel={benchmarkLabel} excessReturn={excessReturn} /></h3>
               </div>
               <dl className="performance-kpis">
@@ -928,12 +938,12 @@ export function PerformancePanel({ strategy, performance, backcast, evidenceStat
 
             <div className="performance-table-wrap">
               <table className="performance-run-table">
-                <thead><tr><th>추천일</th><th>{strategy}</th><th>{benchmarkLabel}</th><th>{benchmarkLabel} 대비</th><th>계산에 포함한 종목</th></tr></thead>
+                <thead><tr><th>추천일</th><th>{strategyDisplayName(strategy)}</th><th>{benchmarkLabel}</th><th>{benchmarkLabel} 대비</th><th>계산에 포함한 종목</th></tr></thead>
                 <tbody>
                   {runSeries.map((item) => (
                     <tr key={`${item.run_id}:${item.report_date}`}>
                       <td data-label="추천일"><span>{item.report_date}</span></td>
-                      <td data-label={strategy}>{formatPercent(item.strategy_return)}</td>
+                      <td data-label={strategyDisplayName(strategy)}>{formatPercent(item.strategy_return)}</td>
                       <td data-label={benchmarkLabel}>{formatPercent(item.qqq_return)}</td>
                       <td data-label={`${benchmarkLabel} 대비`} className={returnTone(item.excess_return)}>{formatPercentPoints(item.excess_return)}</td>
                       <td data-label="계산에 포함한 종목">{item.signal_count} / {expectedSignals}</td>
@@ -976,7 +986,7 @@ export function PerformancePanel({ strategy, performance, backcast, evidenceStat
           </>
         ) : (
           <div className="performance-empty">
-            <strong>{strategy} {range.replace("D", "거래일")} {isHeld ? "수익률을 표시할 수 없습니다" : "측정을 마친 추천이 아직 없습니다"}</strong>
+            <strong>{strategyDisplayName(strategy)} {range.replace("D", "거래일")} {isHeld ? "수익률을 표시할 수 없습니다" : "측정을 마친 추천이 아직 없습니다"}</strong>
             <p>{hasMissingPrices
               ? "일부 가격이 없어 수익률을 계산할 수 없습니다."
               : isHeld
@@ -1062,7 +1072,7 @@ function SelectionView({ payload, index, strategy, query, setQuery, selectedRunI
       <div className="selection-view">
         {modeBar}
         <section className="secondary-view empty-route-state">
-          <p>GENERAL / {strategy}</p>
+          <p>GENERAL / {strategyDisplayName(strategy)}</p>
           {requestedRunMissing ? (
             <>
               <h1>이 선정 기록을 찾을 수 없습니다</h1>
@@ -1100,7 +1110,7 @@ function SelectionView({ payload, index, strategy, query, setQuery, selectedRunI
         <div className="run-title-row">
           <div>
             <h1>
-              <span>{strategy}</span>
+              <span>{strategyDisplayName(strategy)}</span>
             </h1>
             <p className="strategy-descriptor">{STRATEGIES[strategy].label}</p>
           </div>
@@ -1231,7 +1241,7 @@ function OverviewView({ payload, index, radar, radarStatus, radarNews, briefing,
           {latestRuns.map((item) => (
             <button type="button" className="visit-strategy" key={item.strategy} onClick={() => onStrategy(item.strategy)} disabled={!item.run}>
               <span className="visit-strategy-heading">
-                <strong>{item.strategy}</strong><span>{STRATEGIES[item.strategy].label}</span>
+                <strong>{strategyDisplayName(item.strategy)}</strong><span>{STRATEGIES[item.strategy].label}</span>
                 <ChevronRight size={16} aria-hidden="true" />
                 {item.run ? <UpdateBadge date={item.run.report_date || kstDateKey(item.run.report_created_at)} suffix="Data" meaning="선정일" /> : null}
               </span>
@@ -1254,10 +1264,10 @@ function OverviewView({ payload, index, radar, radarStatus, radarNews, briefing,
           <header><h2>최신 상위 종목</h2></header>
           <div className="mini-strategy-grid">
             {latestRuns.map((item) => (
-              <section className="mini-strategy-card" key={item.strategy} aria-label={`${item.strategy} 상위 종목`}>
+              <section className="mini-strategy-card" key={item.strategy} aria-label={`${strategyDisplayName(item.strategy)} 상위 종목`}>
                 <header>
-                  <div><strong>{item.strategy}</strong><span>{STRATEGIES[item.strategy].label}</span></div>
-                  <button type="button" onClick={() => onStrategy(item.strategy)}>{item.strategy} 전체 보기 <ChevronRight size={14} /></button>
+                  <div><strong>{strategyDisplayName(item.strategy)}</strong><span>{STRATEGIES[item.strategy].label}</span></div>
+                  <button type="button" onClick={() => onStrategy(item.strategy)}>{strategyDisplayName(item.strategy)} 전체 보기 <ChevronRight size={14} /></button>
                 </header>
                 <ol>
                   {item.picks.slice(0, 3).map((pick) => (
@@ -1284,11 +1294,11 @@ function OverviewView({ payload, index, radar, radarStatus, radarNews, briefing,
               {performancePreviews.map(({ strategy, cell }) => {
                 const { aggregate } = cell;
                 return (
-                <section className="backcast-performance-item" key={strategy} aria-label={`${strategy} 20거래일 수익률`}>
+                <section className="backcast-performance-item" key={strategy} aria-label={`${strategyDisplayName(strategy)} 20거래일 수익률`}>
                   {aggregate ? (
                     <>
                       <p className="backcast-comparison-line">
-                        <strong>{aggregate.strategy} {String(aggregate.horizon).toUpperCase()} <span className={returnTone(aggregate.equal_weight_return)}>{formatPercent(aggregate.equal_weight_return)}</span></strong>
+                        <strong>{strategyDisplayName(aggregate.strategy)} {String(aggregate.horizon).toUpperCase()} <span className={returnTone(aggregate.equal_weight_return)}>{formatPercent(aggregate.equal_weight_return)}</span></strong>
                         <span>vs</span>
                         <strong>{benchmarkLabel} <span className={returnTone(aggregate.qqq_equal_weight_return)}>{formatPercent(aggregate.qqq_equal_weight_return)}</span></strong>
                       </p>
@@ -1299,7 +1309,7 @@ function OverviewView({ payload, index, radar, radarStatus, radarNews, briefing,
                     </>
                   ) : (
                     <>
-                      <p className="backcast-comparison-line"><strong>{strategy} 20D</strong></p>
+                      <p className="backcast-comparison-line"><strong>{strategyDisplayName(strategy)} 20D</strong></p>
                       <p className="backcast-pending">선정 종목 전체의 20거래일 수익률이 모이면 표시됩니다.</p>
                     </>
                   )}
@@ -1373,7 +1383,7 @@ function HistoryView({ payload, index, onStrategy }) {
           const matchedPick = matches.find((item) => item.status !== "EXIT");
           return (
             <button type="button" className="history-run" key={`${run.strategy}:${run.run_id}`} onClick={() => onStrategy(run.strategy, run.run_id, matchedPick?.symbol || "")}>
-              <span className="history-engine">{run.strategy}</span>
+              <span className="history-engine">{strategyDisplayName(run.strategy)}</span>
               <span className="history-date">{formatDate(run.report_date || run.report_created_at)} {isLatest ? <b>최신</b> : null}</span>
               <span className="history-id">{picks.length}종목</span>
               <span className="history-symbols">
@@ -1424,7 +1434,7 @@ function StandalonePerformanceView({ payload, strategy, onStrategy }) {
 function MethodologyView({ benchmark, section, onSection }) {
   const benchmarkLabel = benchmarkDisplayName(benchmark);
   const activeTitle = {
-    mlg: "MLG 종목을 고르는 방법",
+    mlg: "APEX 종목을 고르는 방법",
     tenx: "TENX 종목을 고르는 방법",
     performance: `${benchmarkLabel}과 비교하는 방법`,
     operations: "선정 결과를 올리는 시각",
@@ -1438,7 +1448,7 @@ function MethodologyView({ benchmark, section, onSection }) {
 
       <div className="method-tabs">
         <TabList value={section} onChange={onSection} size="lg" layout="fill" hasDivider aria-label="방법론 항목">
-          <Tab value="mlg" label="MLG 선정 기준" />
+          <Tab value="mlg" label="APEX 선정 기준" />
           <Tab value="tenx" label="TENX 선정 기준" />
           <Tab value="performance" label="수익률 계산" />
           <Tab value="operations" label="갱신 일정" />
@@ -1449,7 +1459,7 @@ function MethodologyView({ benchmark, section, onSection }) {
         {section === "mlg" ? (
           <>
             <section className="method-hero-card">
-              <div><p>MLG</p><h2>중대형 성장주 Top 10</h2><span>실적과 현금흐름을 확인할 수 있고 애널리스트 전망이 있는 미국 중대형 성장주를 찾습니다.</span></div>
+              <div><p>APEX</p><h2>중대형 성장주 Top 10</h2><span>실적과 현금흐름을 확인할 수 있고 애널리스트 전망이 있는 미국 중대형 성장주를 찾습니다.</span></div>
               <dl><div><dt>시가총액</dt><dd>100억 달러 이상</dd></div><div><dt>평가 초점</dt><dd>실적·재무·가격</dd></div><div><dt>선정 종목</dt><dd>상위 종목 10개</dd></div></dl>
             </section>
             <div className="method-content-grid">
@@ -1548,7 +1558,7 @@ function MethodologyView({ benchmark, section, onSection }) {
                 <h3>집계 순서</h3>
                 <ol className="method-numbered">
                   <li>각 추천 종목의 수익률을 계산</li>
-                  <li>MLG는 종목 10개, TENX는 5개의 수익률이 모두 있는 회차만 평균</li>
+                  <li>APEX는 종목 10개, TENX는 5개의 수익률이 모두 있는 회차만 평균</li>
                   <li>회차별 평균을 다시 평균</li>
                   <li>{benchmarkLabel}보다 수익률이 높았던 회차의 비율을 표시</li>
                 </ol>
@@ -1571,12 +1581,12 @@ function MethodologyView({ benchmark, section, onSection }) {
           <>
             <section className="method-hero-card">
               <div><p>UPDATES</p><h2>주 2회 종목 선정</h2><span>아래 시각에 선정을 시작합니다. 결과를 확인한 뒤 화면에 올립니다. 시각은 한국 기준입니다.</span></div>
-              <dl><div><dt>MLG</dt><dd>수·토 09:00</dd></div><div><dt>TENX</dt><dd>화·금 09:00</dd></div><div><dt>가격 갱신</dt><dd>화–토 07:30</dd></div></dl>
+              <dl><div><dt>APEX</dt><dd>수·토 09:00</dd></div><div><dt>TENX</dt><dd>화·금 09:00</dd></div><div><dt>가격 갱신</dt><dd>화–토 07:30</dd></div></dl>
             </section>
             <div className="method-content-grid">
               <section className="method-card">
                 <h3>결과가 반영되는 시점</h3>
-                <p>MLG와 TENX가 확인한 선정 결과를 같은 점수와 순위로 표시합니다.</p>
+                <p>APEX와 TENX가 확인한 선정 결과를 같은 점수와 순위로 표시합니다.</p>
                 <p>선정 종목과 {benchmarkLabel}의 같은 거래일 가격을 확인하면 수익률을 표시합니다.</p>
               </section>
               <section className="method-card">
@@ -1625,7 +1635,7 @@ function FullDetailView({ payload, index, route, onBack }) {
       <header className="full-detail-header">
         <button type="button" className="route-back detail-back-button" aria-label="선정 목록으로 돌아가기" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" />선정 목록</button>
         <div>
-          <p>{route.strategy} · {STRATEGIES[route.strategy].label}</p>
+          <p>{strategyDisplayName(route.strategy)} · {STRATEGIES[route.strategy].label}</p>
           <span>{formatDate(run.report_date || run.report_created_at)} 선정</span>
         </div>
       </header>

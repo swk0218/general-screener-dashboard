@@ -1,3 +1,4 @@
+import { strategyDisplayName } from "../../data/strategy-presentation.js";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 const HEIGHT = 300;
@@ -63,7 +64,7 @@ export function ReturnComparisonChart({ points = [], strategy, benchmark = "QQQ"
         <span id={titleId}>추천일별 {horizon.replace("D", "거래일")} 수익률</span>
       </figcaption>
       <div className="return-chart-legend" aria-hidden="true">
-        <span><i className="is-strategy" />{strategy}</span>
+        <span><i className="is-strategy" />{strategyDisplayName(strategy)}</span>
         <span><i className="is-benchmark" />{benchmark}</span>
         <span><i className="is-zero" />0%</span>
       </div>
@@ -107,7 +108,7 @@ export function ReturnComparisonChart({ points = [], strategy, benchmark = "QQQ"
                 cy={strategyY}
                 r="3"
               >
-                <title>{`${point.report_date} ${strategy} ${formatPercent(strategyValue)}`}</title>
+                <title>{`${point.report_date} ${strategyDisplayName(strategy)} ${formatPercent(strategyValue)}`}</title>
               </circle>
               <circle
                 className="return-point is-benchmark"

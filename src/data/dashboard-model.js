@@ -1,3 +1,5 @@
+import { strategyDisplayName } from "./strategy-presentation.js";
+
 const STRATEGY_IDS = new Set(["MLG", "TENX"]);
 const VIEW_IDS = new Set(["overview", "history", "methodology", "radar"]);
 const METHODOLOGY_SECTIONS = new Set(["mlg", "tenx", "performance", "operations"]);
@@ -7,7 +9,14 @@ export const PERFORMANCE_RUN_LIMIT = 24;
 
 function normalizeStrategy(value) {
   const strategy = String(value || "").toUpperCase();
+  if (strategy === "APEX") return "MLG";
   return STRATEGY_IDS.has(strategy) ? strategy : "MLG";
+}
+
+function normalizeMethodologySection(value) {
+  const section = String(value || "").toLowerCase();
+  if (section === "apex") return "mlg";
+  return METHODOLOGY_SECTIONS.has(section) ? section : "mlg";
 }
 
 function decodeSegment(value) {
@@ -51,9 +60,7 @@ export function parseHashRoute(hash = "") {
   }
 
   if (view === "methodology") {
-    const section = METHODOLOGY_SECTIONS.has(String(strategyValue || "").toLowerCase())
-      ? String(strategyValue).toLowerCase()
-      : "mlg";
+    const section = normalizeMethodologySection(strategyValue);
     return { view: "methodology", strategy: "MLG", runId: null, symbol: null, section };
   }
 
@@ -65,7 +72,7 @@ export function parseHashRoute(hash = "") {
 }
 
 export function serializeHashRoute(route) {
-  const strategy = normalizeStrategy(route?.strategy);
+  const strategy = strategyDisplayName(normalizeStrategy(route?.strategy));
   if (route?.view === "detail" && route.runId && route.symbol) {
     return `#/detail/${strategy}/${encodeURIComponent(route.runId)}/${encodeURIComponent(route.symbol)}`;
   }
@@ -75,10 +82,8 @@ export function serializeHashRoute(route) {
   }
   if (route?.view === "performance") return `#/performance/${strategy}`;
   if (route?.view === "methodology") {
-    const section = METHODOLOGY_SECTIONS.has(String(route.section || "").toLowerCase())
-      ? String(route.section).toLowerCase()
-      : "mlg";
-    return `#/methodology/${section}`;
+    const section = normalizeMethodologySection(route.section);
+    return `#/methodology/${section === "mlg" ? "apex" : section}`;
   }
   if (VIEW_IDS.has(route?.view)) return `#/${route.view}`;
   return "#/overview";
@@ -554,6 +559,7 @@ export function createDashboardIndex(payload = {}) {
     ));
     historySearchTextByRun.set(key, [
       run.strategy,
+      strategyDisplayName(run.strategy),
       run.run_id,
       run.report_created_at,
       run.report_date || "",
@@ -614,7 +620,7 @@ export function getHistorySearchMatches(index, run, query) {
   const terms = securitySearchTerms(query);
   if (!terms.length) return EMPTY_LIST;
   const transitions = getIndexedRunChanges(index, run.strategy, run.run_id)?.transitions || [];
-  const metadata = `${run.strategy} ${run.run_id} ${run.report_date || ""} ${run.report_created_at || ""}`.toUpperCase();
+  const metadata = `${run.strategy} ${strategyDisplayName(run.strategy)} ${run.run_id} ${run.report_date || ""} ${run.report_created_at || ""}`.toUpperCase();
   return transitions.filter((item) => {
     const security = `${item.symbol} ${item.companyName || ""}`.toUpperCase();
     const haystack = `${security} ${metadata} ${item.status}`;
@@ -624,7 +630,8 @@ export function getHistorySearchMatches(index, run, query) {
 
 export function searchHistoryRuns(index, { strategy = "ALL", query = "" } = {}) {
   if (!index?.runs) return EMPTY_LIST;
-  const normalizedStrategy = String(strategy || "ALL").toUpperCase();
+  const requestedStrategy = String(strategy || "ALL").toUpperCase();
+  const normalizedStrategy = requestedStrategy === "APEX" ? "MLG" : requestedStrategy;
   const terms = securitySearchTerms(query);
   if (normalizedStrategy === "ALL" && !terms.length) return index.runs;
   return index.runs.filter((run) => {
@@ -657,6 +664,7 @@ export function searchSecurities(index, query, limit = 8) {
         symbol,
         recommendation.company_name || "",
         run.strategy,
+        strategyDisplayName(run.strategy),
       ].join(" ").toUpperCase();
       if (!terms.every((term) => haystack.includes(term))) continue;
       seen.add(key);

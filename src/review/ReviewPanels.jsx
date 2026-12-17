@@ -36,7 +36,7 @@ export function ReviewOverview({bundle,onNavigate}) {
     </section>
     <section className="review-section" aria-label="검토 시작"><header className="review-section-heading"><h2>무엇을 검토할까요</h2><span>원점수와 AI 제안을 나란히</span></header>
       <div className="review-entry-grid">{[
-        ['mlg','MLG','AI 공급 역할과 위험',cases.filter(x=>x.strategy==='mlg').length],
+        ['mlg','APEX','AI 공급 역할과 위험',cases.filter(x=>x.strategy==='mlg').length],
         ['tenx','TENX','원점수와 사건 보정',cases.filter(x=>x.strategy==='tenx').length],
         ['radar','RADAR','주요 뉴스와 시장 해석',news?.events.length||0]
       ].map(([key,title,description,count])=><button key={key} type="button" className="review-entry" onClick={()=>onNavigate(key)}><span className="review-entry-top"><span className="review-eyebrow">{key==='radar'?'저장 뉴스':'회사별 판단'}</span><ChevronRight size={18} aria-hidden="true"/></span><strong>{title}</strong><span>{description}</span><small>{count?count+'건 확인하기':'저장 자료 확인하기'}</small></button>)}</div>

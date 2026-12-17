@@ -1,3 +1,4 @@
+import { screenerDisplayCopy } from '../../data/strategy-presentation.js';
 import { AIBadge } from './AIBadge.jsx';
 
 export function StockOpinion({ symbol, opinion, compact = false }) {
@@ -8,8 +9,8 @@ export function StockOpinion({ symbol, opinion, compact = false }) {
       {opinion && <AIBadge available title="AI가 선정 이유와 투자에 주는 의미를 해설했습니다" />}
     </header>
     {opinion ? <>
-      <p><strong>{opinion.lead}</strong></p>
-      {opinion.explanation !== opinion.lead && <p>{opinion.explanation}</p>}
+      <p><strong>{screenerDisplayCopy(opinion.lead)}</strong></p>
+      {opinion.explanation !== opinion.lead && <p>{screenerDisplayCopy(opinion.explanation)}</p>}
     </> : <p>이 회차에는 종목 해설이 없습니다.</p>}
   </section>;
 }

@@ -2,7 +2,7 @@
   "id": "./",
   "name": "General Screener",
   "short_name": "General Screener",
-  "description": "MLG와 TENX 종목 스크리닝",
+  "description": "APEX와 TENX 종목 스크리닝",
   "lang": "ko",
   "start_url": "./#/overview",
   "scope": "./",
